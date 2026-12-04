@@ -21,6 +21,7 @@ const BAN_SUB_TEXTS = [
 function resetGame() {
   resetPlayer();
   resetEnemies();
+  resetBars();
   timeLeft = TIME_LIMIT;
   banCount = 0;
   money = 0;
@@ -108,6 +109,12 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+canvas.addEventListener("pointerdown", () => {
+  if (gameState === "title" || gameState === "gameover" || gameState === "clear") {
+    startGame();
+  }
+});
+
 function update(dt) {
   if (gameState === "clear") {
     updateClearEffects(dt);
@@ -124,6 +131,8 @@ function update(dt) {
   updatePlayer(dt);
   updateEnemies(dt);
   collideWithEnemies(prevBottom);
+  updateBars(dt);
+  collideWithBars();
   updateEffects(dt);
 
   if (gameState === "play" && (player.hp <= 0 || timeLeft <= 0)) {
@@ -251,11 +260,14 @@ function draw() {
       "OW配信防衛！講釈オタクBAN",
       "Enter で遅刻している配信を開始（スペースで多段ジャンプ）"
     );
+    drawAim();
     return;
   }
 
   drawEnemies();
+  drawBars();
   drawPlayer();
+  drawCannon();
   drawEffects();
   drawHUD();
 
@@ -275,6 +287,7 @@ function draw() {
       "定時前に講釈オタクを全員BAN！ Enter でもう一稼ぎ"
     );
   }
+  drawAim();
 }
 
 let last = performance.now();

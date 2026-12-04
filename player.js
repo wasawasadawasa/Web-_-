@@ -5,6 +5,7 @@ const MOVE_SPEED = 260;
 const JUMP_SPEED = 470;
 const MAX_JUMPS = 3;
 const MAX_HP = 4;
+const HIT_TIME = 1.4;
 
 // 透過・モザイク加工済みのプレイヤー画像
 const playerImg = new Image();
@@ -22,7 +23,8 @@ const player = {
   hp: MAX_HP,
   hitTimer: 0,
   stompInvuln: 0,
-  facing: 1 // 1: 右向き, -1: 左向き
+  facing: 1, // 1: 右向き, -1: 左向き
+  aim: 0
 };
 
 // 最初の値に戻す
@@ -105,6 +107,11 @@ function updatePlayer(dt) {
     player.onGround = true;
     player.jumpsLeft = MAX_JUMPS;
   }
+
+  // マウス方向への照準角度を更新
+  const pcx = player.x + player.w / 2;
+  const pcy = player.y + player.h / 2;
+  player.aim = Math.atan2(mouse.y - pcy, mouse.x - pcx);
 }
 
 function drawPlayer() {
@@ -175,4 +182,13 @@ function drawPlayer() {
     ctx.fill();
     ctx.restore();
   }
+}
+
+function drawCannon() {
+  ctx.save();
+  ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
+  ctx.rotate(player.aim);
+  ctx.fillStyle = "#ffd166";
+  ctx.fillRect(0, -3, 28, 6);
+  ctx.restore();
 }
