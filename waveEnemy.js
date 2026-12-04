@@ -23,8 +23,8 @@ let waveEnemies = [];
 
 function resetWaveEnemies() {
   waveEnemies = [];
-  waveEnemies.push(createWaveEnemy(140, 140, 110, 40, 3.2));
-  waveEnemies.push(createWaveEnemy(480, 180, -130, 35, 4.0));
+  waveEnemies.push(createWaveEnemy(140, 95, 110, 32, 3.2));
+  waveEnemies.push(createWaveEnemy(480, 125, -130, 30, 4.0));
 }
 
 function updateWaveEnemies(dt) {
