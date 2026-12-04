@@ -121,8 +121,8 @@ function drawPlayer() {
   ctx.save();
   ctx.globalAlpha = blinkAlpha;
 
-  const centerX = player.x + player.w / 2;
-  const bottomY = player.y + player.h;
+  const centerX = Math.round(player.x + player.w / 2);
+  const bottomY = Math.round(player.y + player.h);
 
   // 移動方向に合わせて左右反転して描画
   ctx.translate(centerX, bottomY);
@@ -136,14 +136,18 @@ function drawPlayer() {
       drawW = player.w + 10;
       drawH = drawW / aspect;
     }
+    const iw = Math.round(drawW);
+    const ih = Math.round(drawH);
+    const ix = Math.round(-iw / 2);
+    const iy = -ih;
 
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(playerImg, -drawW / 2, -drawH, drawW, drawH);
+    ctx.drawImage(playerImg, ix, iy, iw, ih);
 
     // ダメージ無敵時間中は赤い半透明フィルターを重ねる
     if (isHit) {
       ctx.fillStyle = "rgba(255, 40, 40, 0.38)";
-      ctx.fillRect(-drawW / 2, -drawH, drawW, drawH);
+      ctx.fillRect(ix, iy, iw, ih);
     }
   } else {
     // 画像読み込み前のフォールバック
@@ -182,13 +186,4 @@ function drawPlayer() {
     ctx.fill();
     ctx.restore();
   }
-}
-
-function drawCannon() {
-  ctx.save();
-  ctx.translate(player.x + player.w / 2, player.y + player.h / 2);
-  ctx.rotate(player.aim);
-  ctx.fillStyle = "#ffd166";
-  ctx.fillRect(0, -3, 28, 6);
-  ctx.restore();
 }

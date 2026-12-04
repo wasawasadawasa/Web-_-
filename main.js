@@ -21,7 +21,6 @@ const BAN_SUB_TEXTS = [
 function resetGame() {
   resetPlayer();
   resetEnemies();
-  resetBars();
   resetWaveEnemies();
   timeLeft = TIME_LIMIT;
   banCount = 0;
@@ -132,8 +131,6 @@ function update(dt) {
   updatePlayer(dt);
   updateEnemies(dt);
   collideWithEnemies(prevBottom);
-  updateBars(dt);
-  collideWithBars();
   updateWaveEnemies(dt);
   collideWithWaveEnemies();
   updateEffects(dt);
@@ -268,10 +265,8 @@ function draw() {
   }
 
   drawEnemies();
-  drawBars();
   drawWaveEnemies();
   drawPlayer();
-  drawCannon();
   drawEffects();
   drawHUD();
 

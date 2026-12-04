@@ -1,6 +1,9 @@
 // 波打ちながら横に進む敵
 
-const WAVE_ENEMY_SIZE = 28;
+const WAVE_ENEMY_SIZE = 34;
+
+const waveEnemyImg = new Image();
+waveEnemyImg.src = "enemy_float.png";
 
 function createWaveEnemy(x, baseY, vx, amp, freq) {
   return {
@@ -56,13 +59,17 @@ function collideWithWaveEnemies() {
 function drawWaveEnemies() {
   for (const enemy of waveEnemies) {
     ctx.save();
-    ctx.fillStyle = "#a855f7";
-    ctx.beginPath();
-    ctx.arc(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, enemy.w / 2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(enemy.x + 7, enemy.y + 9, 4, 5);
-    ctx.fillRect(enemy.x + 17, enemy.y + 9, 4, 5);
+    const dx = Math.round(enemy.x);
+    const dy = Math.round(enemy.y);
+    if (waveEnemyImg.complete && waveEnemyImg.naturalWidth > 0) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.translate(dx + Math.round(enemy.w / 2), dy + Math.round(enemy.h / 2));
+      ctx.scale(enemy.vx < 0 ? -1 : 1, 1);
+      ctx.drawImage(waveEnemyImg, -Math.round(enemy.w / 2), -Math.round(enemy.h / 2), enemy.w, enemy.h);
+    } else {
+      ctx.fillStyle = "#a855f7";
+      ctx.fillRect(dx, dy, enemy.w, enemy.h);
+    }
     ctx.restore();
   }
 }
