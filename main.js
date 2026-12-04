@@ -22,6 +22,7 @@ function resetGame() {
   resetPlayer();
   resetEnemies();
   resetBars();
+  resetWaveEnemies();
   timeLeft = TIME_LIMIT;
   banCount = 0;
   money = 0;
@@ -133,6 +134,8 @@ function update(dt) {
   collideWithEnemies(prevBottom);
   updateBars(dt);
   collideWithBars();
+  updateWaveEnemies(dt);
+  collideWithWaveEnemies();
   updateEffects(dt);
 
   if (gameState === "play" && (player.hp <= 0 || timeLeft <= 0)) {
@@ -266,6 +269,7 @@ function draw() {
 
   drawEnemies();
   drawBars();
+  drawWaveEnemies();
   drawPlayer();
   drawCannon();
   drawEffects();
