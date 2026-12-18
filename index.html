@@ -3,42 +3,83 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BANANA CAT SWING!! 〜猫ミーム大脱走〜</title>
+  <title>SWING RUNNER 3D — 2.5D ターザンアクション</title>
   <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"
+      }
+    }
+  </script>
 </head>
 <body>
-  <main id="game-shell">
-    <header class="top-banner">
-      <div class="brand-badge">
-        <span class="badge-dot"></span>
-        <span class="brand-title">BANANA CAT SWING!!</span>
-        <span class="brand-sub">猫ミーム大脱走</span>
-      </div>
-      <div class="top-controls">
-        <span class="mini-hint">移動: A/D・←/→ ｜ ジャンプ: ↑/E ｜ ワイヤー: 左クリック長押し / W / Shift ｜ 発射: 右クリック / Space</span>
-        <button id="mute-btn" type="button" title="音のオン・オフ (M)">🔊 SOUND ON</button>
-      </div>
-    </header>
+  <div id="app">
+    <div id="viewport-wrap">
+      <div id="canvas-mount"></div>
 
-    <div id="stage-frame">
-      <canvas id="game-canvas" width="640" height="360"></canvas>
-      <div id="gif-layer" aria-hidden="true"></div>
+      <!-- HUD（プレイ中・全画面共通オーバーレイ） -->
+      <header id="hud-top">
+        <div class="hud-left">
+          <div id="hp-bar" class="hud-pill" aria-label="HP"></div>
+          <div id="power-badge" class="hud-pill power-normal">NORMAL SHOT</div>
+        </div>
+
+        <div class="hud-center">
+          <div class="progress-labels">
+            <span>START</span>
+            <span id="progress-text">0%</span>
+            <span>GOAL</span>
+          </div>
+          <div class="progress-track">
+            <div id="progress-fill"></div>
+            <div id="progress-dot"></div>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <div class="score-block">
+            <span id="score-text">SCORE 0</span>
+            <span id="combo-text">TIME 0.0s</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- 独立配置のミュートボタン（pointer-events:none のHUDバーから分離して100%クリック可能に） -->
+      <button id="mute-btn" type="button" title="ミュート切替 (M)">🔊 ON</button>
+
+      <!-- フローティングコンボ／状態通知 -->
+      <div id="toast-layer" aria-hidden="true"></div>
+
+      <!-- 操作ヒント（下部バー） -->
+      <footer id="hud-bottom">
+        <span>移動: <b>A/D・←/→</b></span>
+        <span>ジャンプ(2段): <b>Space / W</b></span>
+        <span>ワイヤー: <b>左クリック長押し / Shift</b></span>
+        <span>発射: <b>右クリック / J / F</b></span>
+        <span>速度 10.5+ で<b>強化弾</b></span>
+        <span><b>P</b> ポーズ / <b>R</b> リトライ / <b>M</b> 音</span>
+      </footer>
+
+      <!-- タイトル / ポーズ / クリア / ゲームオーバー モーダル -->
+      <div id="modal-backdrop" class="visible">
+        <div id="modal-card">
+          <div id="modal-badge">2.5D THREE.JS ACTION</div>
+          <h1 id="modal-title">SWING RUNNER 3D</h1>
+          <p id="modal-sub">ワイヤーで空を駆けて、高速強化弾で敵を吹き飛ばし、ゴールゲートへ飛び込め！</p>
+          <div id="modal-stats"></div>
+          <ul id="modal-controls">
+            <li><b>移動</b>：A / D または ← / →</li>
+            <li><b>ジャンプ（2段）</b>：Space / W（コヨーテタイム＆先行入力対応）</li>
+            <li><b>ターザン・スイング</b>：左クリック長押し または Shift（光るリングの支点に自動接続）</li>
+            <li><b>攻撃</b>：右クリック または J / F（スイング高速時は貫通＆連鎖吹き飛ばし強化弾！）</li>
+          </ul>
+          <button id="modal-action-btn" type="button">START GAME (Enter / Click)</button>
+        </div>
+      </div>
     </div>
+  </div>
 
-    <footer class="bottom-strip">
-      <span>🍌 スイング中に発射すると<strong>強化バナナの皮</strong>！敵を巻き込んで連鎖コンボ＆ハッピー猫発動！</span>
-      <span class="pause-hint">P: 一時停止 ／ R: やり直し ／ M: ミュート</span>
-    </footer>
-  </main>
-
-  <script src="tools.js"></script>
-  <script src="audio.js"></script>
-  <script src="animator.js"></script>
-  <script src="stage.js"></script>
-  <script src="fx.js"></script>
-  <script src="bullet.js"></script>
-  <script src="player.js"></script>
-  <script src="enemy.js"></script>
-  <script src="main.js"></script>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>
