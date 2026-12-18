@@ -1,328 +1,355 @@
-// 敵：OW講釈オタクスタンプ（「🤓☝️」）＋コメント吹き出し
+// enemy.js：猫ミーム敵AI（怒る黒猫・はぁ？猫・説教猫）＋バナナの皮スリップ連鎖吹き飛び
 
-const OTK_COMMENTS = [
-  "今のウルト吐くの早すぎｗ",
-  "ザリア出せば勝てるのに",
-  "俺マスターだけど今の立ち回り違う",
-  "今のフォーカス甘くない？",
-  "それ構成負けしてるよ",
-  "サブ垢でキャリーしてあげよっか？",
-  "今のエイムどうしたｗ",
-  "指示厨じゃないけど今のピックは〜",
-  "タンクの仕事してないね",
-  "お前がキャリーするしかないよ"
+let enemies = [];
+
+// ステージ区間ごとの敵配置（序盤控えめ → 中盤1怒り猫 → 中盤2説教弾幕 → 終盤軍団）
+const ENEMY_SPAWNS = [
+  // 序盤 (0-14列)
+  { type: "angry", col: 11.5, row: 7 },
+  { type: "huh", col: 13.5, row: 3.4 },
+
+  // 中盤1 (15-29列)
+  { type: "angry", col: 17.5, row: 7 },
+  { type: "huh", col: 21.5, row: 3.3 },
+  { type: "angry", col: 25.0, row: 3.0 },
+  { type: "lecture", col: 27.5, row: 7 },
+
+  // 中盤2 (30-44列)：下段の説教弾幕＆空中のはぁ？猫
+  { type: "lecture", col: 32.5, row: 7 },
+  { type: "huh", col: 35.5, row: 3.2 },
+  { type: "angry", col: 37.5, row: 7 },
+  { type: "lecture", col: 41.5, row: 7 },
+  { type: "huh", col: 43.2, row: 3.0 },
+
+  // 終盤 (45-60列)：クライマックス軍団
+  { type: "angry", col: 48.0, row: 7 },
+  { type: "huh", col: 51.0, row: 3.2 },
+  { type: "lecture", col: 54.0, row: 7 },
+  { type: "angry", col: 56.5, row: 7 },
+  { type: "huh", col: 58.2, row: 3.6 }
 ];
 
-const MAX_ENEMIES = 6;
-const SPAWN_INTERVAL = 1.8;
+function createEnemy(spec) {
+  const isHuh = spec.type === "huh";
+  const isLecture = spec.type === "lecture";
+  const assetKey = isHuh
+    ? "enemy_huh"
+    : isLecture
+    ? "enemy_lecture"
+    : "enemy_angry";
 
-// ① 作る：講釈オタクを1体作って返す関数
-function createEnemy(x, vx, y) {
-  const comment = OTK_COMMENTS[Math.floor(Math.random() * OTK_COMMENTS.length)];
+  const stickerClass = isHuh
+    ? "enemy-huh-sticker"
+    : isLecture
+    ? "enemy-lecture-sticker"
+    : "enemy-angry-sticker";
+
+  const w = 34;
+  const h = 34;
+  const x = spec.col * TILE;
+  const y = spec.row * TILE + (TILE - h);
+
   return {
+    type: spec.type,
+    assetKey: assetKey,
     x: x,
-    y: y !== undefined ? y : floor.y - 32,
-    w: 56,
-    h: 32,
-    vx: vx,
+    y: y,
+    baseY: y,
+    w: w,
+    h: h,
+    drawW: isHuh ? 44 : 46,
+    drawH: isHuh ? 44 : 46,
+    vx: isHuh ? -78 : isLecture ? -45 : -68,
     vy: 0,
+    facing: -1,
+    hp: isLecture ? 3 : 2,
+    time: Math.random() * 6,
+    shootTimer: randRange(1.1, 2.4),
+    vibrate: 0,
+    hurtFlash: 0,
+    // バナナの皮スリップ吹き飛び状態
+    slipping: false,
+    slipTimer: 0,
+    rot: 0,
+    spinSpeed: 0,
     alive: true,
-    comment: comment
+    animId: Animator.create(assetKey, stickerClass)
   };
 }
 
-// ② 入れる：敵をまとめて入れる配列
-let enemies = [];
-let spawnTimer = 0;
-
-// 最初の敵を入れ直す（初期3体）
 function resetEnemies() {
+  for (const e of enemies) {
+    Animator.remove(e.animId);
+  }
   enemies = [];
-  spawnTimer = 0;
-  enemies.push(createEnemy(230, 85));
-  enemies.push(createEnemy(400, -110));
-  enemies.push(createEnemy(540, 75));
-}
-
-// 画面の左右端または上空から講釈オタクを1体出現させる
-function spawnEnemy() {
-  const pattern = Math.floor(Math.random() * 3);
-  const speed = 75 + Math.random() * 65;
-  if (pattern === 0) {
-    // 左端から
-    enemies.push(createEnemy(4, speed, floor.y - 32));
-  } else if (pattern === 1) {
-    // 右端から
-    enemies.push(createEnemy(canvas.width - 60, -speed, floor.y - 32));
-  } else {
-    // 上空から降ってくる
-    const rx = 60 + Math.random() * (canvas.width - 140);
-    const dir = Math.random() < 0.5 ? -1 : 1;
-    enemies.push(createEnemy(rx, dir * speed, 48));
+  for (const spec of ENEMY_SPAWNS) {
+    enemies.push(createEnemy(spec));
   }
 }
 
-// ③ 動かす：敵の定期出現・移動・重力
+function triggerEnemySlip(enemy, dirSign, chainDepth) {
+  if (enemy.slipping) return;
+  enemy.slipping = true;
+  enemy.slipTimer = 1.15;
+  enemy.vx = (dirSign || 1) * 380;
+  enemy.vy = -280;
+  enemy.spinSpeed = (dirSign || 1) * 20;
+
+  const comboNow = registerCombo();
+  const pts = 150 * comboNow;
+  addScore(pts);
+  AudioFX.bananaSlipHit();
+  FX.addShake(5 + Math.min(4, comboNow), 0.16);
+  FX.addHitstop(0.045);
+  FX.burst(enemy.x + enemy.w / 2, enemy.y + enemy.h / 2, "#ffe033", 14, 220);
+
+  const label = chainDepth > 0
+    ? "連鎖スリップ x" + comboNow + "!! +" + pts
+    : "SLIP!! +" + pts;
+  FX.addPopup(enemy.x + enemy.w / 2, enemy.y - 10, label, "#ffe033", chainDepth > 0 ? 15 : 13);
+
+  if (comboNow >= 2) {
+    FX.triggerHappyCutin("HAPPY x" + comboNow + "!!");
+  }
+}
+
 function updateEnemies(dt) {
-  spawnTimer += dt;
-  if (spawnTimer >= SPAWN_INTERVAL) {
-    spawnTimer -= SPAWN_INTERVAL;
-    if (enemies.length < MAX_ENEMIES) {
-      spawnEnemy();
-    }
-  }
+  const pcx = player.x + player.w / 2;
+  const pcy = player.y + player.h / 2;
 
-  for (const enemy of enemies) {
-    enemy.vy += GRAVITY * dt;
-    enemy.x += enemy.vx * dt;
-    enemy.y += enemy.vy * dt;
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    e.time += dt;
+    if (e.hurtFlash > 0) e.hurtFlash = Math.max(0, e.hurtFlash - dt);
 
-    // 床との当たり判定
-    if (enemy.y + enemy.h >= floor.y) {
-      enemy.y = floor.y - enemy.h;
-      enemy.vy = 0;
-    }
+    // スリップ吹き飛び中の挙動（他キャラを巻き込んで連鎖コンボ！）
+    if (e.slipping) {
+      e.slipTimer -= dt;
+      e.vy += 820 * dt;
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      e.rot += e.spinSpeed * dt;
 
-    // 画面端で折り返し
-    if (enemy.x < 0) {
-      enemy.x = 0;
-      enemy.vx = Math.abs(enemy.vx);
-    }
-    if (enemy.x + enemy.w > canvas.width) {
-      enemy.x = canvas.width - enemy.w;
-      enemy.vx = -Math.abs(enemy.vx);
-    }
-  }
-}
-
-// プレイヤーとぶつかったとき：上から踏めばBAN＆集金、横・下ならメンタル減少
-function collideWithEnemies(prevBottom) {
-  const wasFalling = player.vy > 0;
-  let stompedAny = false;
-  let damaged = false;
-
-  // 横・下からのダメージ判定は見た目よりかなり内側に縮めて優しくする
-  const hurtPlayer = {
-    x: player.x + 11,
-    y: player.y + 8,
-    w: player.w - 22,
-    h: player.h - 14
-  };
-
-  for (const enemy of enemies) {
-    if (!enemy.alive || !aabb(player, enemy)) continue;
-
-    // 上から踏みつけた判定（落下中、または踏みつけ直後の無敵時間中に触れた敵もまとめてBAN）
-    const isStomp =
-      (wasFalling && prevBottom <= enemy.y + enemy.h * 0.75) ||
-      (player.stompInvuln > 0 && player.y + player.h <= enemy.y + enemy.h * 0.85);
-
-    if (isStomp) {
-      enemy.alive = false;
-      stompedAny = true;
-
-      banCount += 1;
-      const reward = (Math.floor(Math.random() * 5) + 1) * 1000;
-      money += reward;
-      spawnBanEffect(enemy.x + enemy.w / 2, enemy.y, reward);
-
-      if (banCount >= TARGET_BAN) {
-        gameState = "clear";
-        initClearEffects();
+      // 他の生きている敵を巻き込むビリヤード連鎖
+      for (const other of enemies) {
+        if (other === e || !other.alive || other.slipping) continue;
+        if (aabb(e, other)) {
+          triggerEnemySlip(other, Math.sign(e.vx) || 1, 1);
+        }
       }
-    } else if (player.stompInvuln <= 0) {
-      // 横・下からの接触は小さめのヒットボックスで判定
-      const hurtEnemy = {
-        x: enemy.x + 12,
-        y: enemy.y + 10,
-        w: enemy.w - 24,
-        h: enemy.h - 10
-      };
-      if (aabb(hurtPlayer, hurtEnemy)) {
-        damaged = true;
+
+      if (e.slipTimer <= 0 || e.y > WORLD_H + 80 || e.x < -80 || e.x > WORLD_W + 80) {
+        e.alive = false;
+        Animator.remove(e.animId);
+      }
+      continue;
+    }
+
+    // 画面から遠すぎる敵はAIを省エネ待機
+    const distToPlayer = Math.abs(pcx - (e.x + e.w / 2));
+    if (distToPlayer > 540) continue;
+
+    if (e.type === "huh") {
+      // 波打ちながら横移動＋照準狙い「？」弾
+      e.x += e.vx * dt;
+      if (e.x < 40 || e.x > WORLD_W - 80 || resolveMapX(e)) {
+        e.vx = -e.vx;
+      }
+      // 一定範囲内を往復
+      if (Math.sin(e.time * 0.7) > 0.99 && Math.random() < 0.05) {
+        e.vx = -e.vx;
+      }
+      e.y = clamp(e.baseY + Math.sin(e.time * 3.1) * 34, 48, WORLD_H - 110);
+      e.facing = pcx >= e.x + e.w / 2 ? 1 : -1;
+
+      e.shootTimer -= dt;
+      if (e.shootTimer <= 0 && distToPlayer < 350) {
+        const ang = Math.atan2(pcy - (e.y + e.h / 2), pcx - (e.x + e.w / 2));
+        spawnEnemyBullet(e.x + e.w / 2, e.y + e.h / 2, Math.cos(ang) * 168, Math.sin(ang) * 168, "huh");
+        e.shootTimer = randRange(2.3, 3.2);
+      }
+    } else if (e.type === "angry") {
+      // 怒る黒猫：近づくと高速振動しながら突進＋怒り弾
+      const chase = distToPlayer < 205;
+      if (chase) {
+        e.vibrate = 3.2;
+        const dir = pcx >= e.x + e.w / 2 ? 1 : -1;
+        e.vx = lerp(e.vx, dir * 124, 4.5 * dt);
+      } else {
+        e.vibrate = 0.8;
+        if (Math.abs(e.vx) < 40) e.vx = e.facing * 64;
+      }
+      e.facing = e.vx >= 0 ? 1 : -1;
+
+      e.vy = Math.min(600, e.vy + GRAVITY * dt);
+      const oldVx = e.vx;
+      e.x += e.vx * dt;
+      if (resolveMapX(e)) {
+        e.vx = -oldVx;
+      }
+      e.y += e.vy * dt;
+      resolveMapY(e);
+
+      e.shootTimer -= dt;
+      if (chase && e.shootTimer <= 0 && distToPlayer < 240) {
+        const ang = Math.atan2(pcy - (e.y + e.h / 2), pcx - (e.x + e.w / 2));
+        spawnEnemyBullet(e.x + e.w / 2, e.y + e.h / 2, Math.cos(ang) * 185, Math.sin(ang) * 185, "anger");
+        e.shootTimer = randRange(2.1, 2.9);
+      }
+    } else if (e.type === "lecture") {
+      // 説教猫：高速振動しながら正論弾を連射
+      e.vibrate = 2.0;
+      e.facing = pcx >= e.x + e.w / 2 ? 1 : -1;
+      e.vy = Math.min(600, e.vy + GRAVITY * dt);
+      const oldVx = e.vx;
+      e.x += e.vx * dt;
+      if (resolveMapX(e)) {
+        e.vx = -oldVx;
+      }
+      e.y += e.vy * dt;
+      resolveMapY(e);
+
+      e.shootTimer -= dt;
+      if (e.shootTimer <= 0 && distToPlayer < 360) {
+        const ang = Math.atan2(pcy - (e.y + e.h / 2), pcx - (e.x + e.w / 2));
+        spawnEnemyBullet(e.x + e.w / 2, e.y + e.h / 2, Math.cos(ang) * 160, Math.sin(ang) * 160, "lecture");
+        e.shootTimer = randRange(1.9, 2.7);
+      }
+    }
+
+    // 同じ地上の敵同士が重なりすぎないようソフト分離（ステッカー枠の接触も防止）
+    if (e.type !== "huh") {
+      for (const other of enemies) {
+        if (other === e || !other.alive || other.slipping || other.type === "huh") continue;
+        const dx = e.x - other.x;
+        const dy = Math.abs(e.y - other.y);
+        if (dy < 28 && Math.abs(dx) < 52) {
+          e.x += (dx >= 0 ? 1 : -1) * 58 * dt;
+          resolveMapX(e);
+        }
+      }
+    }
+
+    // プレイヤー弾との当たり判定
+    for (const pb of playerBullets) {
+      if (pb.life <= 0) continue;
+      if (circleRectHit(pb.x, pb.y, pb.r, e)) {
+        if (pb.type === "banana") {
+          triggerEnemySlip(e, Math.sign(pb.vx) || player.facing, 0);
+          if (pb.pierce > 0) {
+            pb.pierce -= 1;
+          } else {
+            pb.life = 0;
+          }
+          break;
+        } else {
+          pb.life = 0;
+          e.hp -= 1;
+          e.hurtFlash = 0.14;
+          AudioFX.enemyHit();
+          FX.burst(pb.x, pb.y, "#38e8ff", 6, 120);
+          if (e.hp <= 0) {
+            e.alive = false;
+            Animator.remove(e.animId);
+            const comboNow = registerCombo();
+            const pts = 100 * comboNow;
+            addScore(pts);
+            FX.burst(e.x + e.w / 2, e.y + e.h / 2, "#ff4fa3", 12, 180);
+            FX.addPopup(e.x + e.w / 2, e.y - 8, "撃破! +" + pts, "#ffffff", 13);
+            if (comboNow >= 3) {
+              FX.triggerHappyCutin("COMBO x" + comboNow + "!!");
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    // プレイヤーとの直接接触（上から踏んだら小バウンス撃破／横からはダメージ）
+    if (e.alive && !e.slipping && aabb(player, e)) {
+      const playerBottomPrev = player.y + player.h - player.vy * dt;
+      if (player.vy > 0 && playerBottomPrev <= e.y + e.h * 0.55) {
+        // 踏みつけ撃破！
+        player.vy = -JUMP_SPEED * 0.72;
+        player.jumpsLeft = MAX_JUMPS;
+        triggerEnemySlip(e, player.facing, 0);
+      } else if (player.hitTimer <= 0) {
+        const hurtP = { x: player.x + 6, y: player.y + 6, w: player.w - 12, h: player.h - 10 };
+        const hurtE = { x: e.x + 5, y: e.y + 5, w: e.w - 10, h: e.h - 8 };
+        if (aabb(hurtP, hurtE)) {
+          damagePlayer(pcx >= e.x + e.w / 2 ? 1 : -1);
+        }
       }
     }
   }
 
-  if (stompedAny) {
-    // 2体以上同時に踏んでも全員まとめてBANし、跳ね上がり直後の短時間（0.3秒）は被弾しない
-    player.vy = -JUMP_SPEED * 0.68;
-    player.jumpsLeft = MAX_JUMPS;
-    player.stompInvuln = 0.3;
-  } else if (damaged && player.hitTimer <= 0 && player.stompInvuln <= 0) {
-    // 踏んでいない＆踏みつけ直後でもない場合のみダメージ
-    player.hp -= 1;
-    player.hitTimer = 1.4;
-    player.vy = -220;
-  }
-
-  enemies = enemies.filter((enemy) => enemy.alive);
+  enemies = enemies.filter((e) => e.alive);
 }
 
-// 「🤓☝️」オタク講釈スタンプを描画（Twemoji風デザイン）
-function drawNerdStamp(x, y) {
-  const faceCx = x + 16;
-  const faceCy = y + 16;
-  const faceR = 15;
+function drawEnemies(timeSec) {
+  const shake = FX.getShakeOffset();
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    const ecx = e.x + e.w / 2;
+    const ecy = e.y + e.h / 2;
+    const sx = ecx - camera.x;
 
-  ctx.save();
-  // --- 左側：🤓 顔 ---
-  // 黄色い丸顔ベース（フラット）
-  ctx.fillStyle = "#ffcc4d";
-  ctx.beginPath();
-  ctx.arc(faceCx, faceCy, faceR, 0, Math.PI * 2);
-  ctx.fill();
+    // 高速振動オフセット
+    const vibX = !e.slipping && e.vibrate > 0 ? (Math.sin(timeSec * 55 + e.time) * e.vibrate) : 0;
 
-  // 縦長の茶色い両目
-  ctx.fillStyle = "#664500";
-  ctx.beginPath();
-  ctx.ellipse(faceCx - 5.2, faceCy - 2.2, 2.0, 3.1, 0, 0, Math.PI * 2);
-  ctx.ellipse(faceCx + 5.2, faceCy - 2.2, 2.0, 3.1, 0, 0, Math.PI * 2);
-  ctx.fill();
+    // 画面内ならGIF上端よりしっかり上にラベルを表示（被り防止）
+    if (sx > -40 && sx < canvas.width + 40 && !e.slipping) {
+      const labelY = ecy - e.drawH / 2 - 10;
+      if (e.type === "lecture") {
+        ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+        ctx.beginPath();
+        ctx.roundRect(sx - 26, labelY - 10, 52, 14, 4);
+        ctx.fill();
+        ctx.fillStyle = "#e9d5ff";
+        ctx.font = "bold 9px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("説教中...", sx, labelY);
+        ctx.textAlign = "left";
+      } else if (e.type === "huh") {
+        ctx.fillStyle = "#ffe033";
+        ctx.font = "900 11px sans-serif";
+        ctx.textAlign = "center";
+        ctx.strokeStyle = "#1e1b4b";
+        ctx.lineWidth = 3;
+        ctx.strokeText("はぁ？", sx, labelY);
+        ctx.fillText("はぁ？", sx, labelY);
+        ctx.textAlign = "left";
+      }
+    }
 
-  // 黒縁の太めウェリントン型メガネ（#292f33）
-  ctx.strokeStyle = "#292f33";
-  ctx.fillStyle = "#292f33";
-  ctx.lineWidth = 2.6;
-  // 左レンズ枠
-  ctx.beginPath();
-  ctx.roundRect(faceCx - 11.8, faceCy - 6.8, 9.6, 8.2, [2.5, 2.5, 4.2, 4.2]);
-  ctx.stroke();
-  // 右レンズ枠
-  ctx.beginPath();
-  ctx.roundRect(faceCx + 2.2, faceCy - 6.8, 9.6, 8.2, [2.5, 2.5, 4.2, 4.2]);
-  ctx.stroke();
-  // 中央ブリッジ
-  ctx.fillRect(faceCx - 2.4, faceCy - 5.6, 4.8, 2.6);
-  // 左右のツル（テンプル）
-  ctx.fillRect(faceCx - 14.8, faceCy - 5.8, 3.2, 2.4);
-  ctx.fillRect(faceCx + 11.6, faceCy - 5.8, 3.2, 2.4);
+    const synced = Animator.sync(e.animId, {
+      cameraX: camera.x,
+      shakeX: shake.x,
+      shakeY: shake.y,
+      cx: ecx + vibX,
+      cy: ecy - 3,
+      w: e.drawW,
+      h: e.drawH,
+      facing: e.facing,
+      rot: e.rot,
+      hurtFlash: e.hurtFlash > 0,
+      slipSpin: e.slipping,
+      zIndex: e.slipping ? 9 : 6,
+      visible: true
+    });
 
-  // ニヤリと開いた三日月状の口（#664500）
-  ctx.fillStyle = "#664500";
-  ctx.beginPath();
-  ctx.moveTo(faceCx - 8.2, faceCy + 4.4);
-  ctx.quadraticCurveTo(faceCx, faceCy + 9.2, faceCx + 8.2, faceCy + 4.4);
-  ctx.quadraticCurveTo(faceCx, faceCy + 13.8, faceCx - 8.2, faceCy + 4.4);
-  ctx.closePath();
-  ctx.fill();
-
-  // 白い2本の出っ歯（中央に少し隙間）
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.roundRect(faceCx - 3.9, faceCy + 6.8, 3.4, 4.4, [0, 0, 1.4, 1.4]);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.roundRect(faceCx + 0.5, faceCy + 6.8, 3.4, 4.4, [0, 0, 1.4, 1.4]);
-  ctx.fill();
-
-  // --- 右側：☝️ 指差し手 ---
-  const hx = x + 43;
-  const hy = y + 18;
-
-  // 手のひらベース（丸みのある下部）
-  ctx.fillStyle = "#ffdc5d";
-  ctx.beginPath();
-  ctx.arc(hx + 0.5, hy + 2.5, 9.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 右端にまっすぐ立てた人差し指
-  ctx.beginPath();
-  ctx.roundRect(hx + 3.6, y + 2, 4.4, 15.5, 2.2);
-  ctx.fill();
-
-  // 左側の折りたたんだ3本指（小指・薬指・中指）
-  ctx.beginPath();
-  ctx.roundRect(hx - 8.6, hy - 5.2, 4.0, 9.0, 2.0);
-  ctx.roundRect(hx - 4.8, hy - 6.8, 4.2, 10.2, 2.0);
-  ctx.roundRect(hx - 0.8, hy - 6.2, 4.2, 9.8, 2.0);
-  ctx.fill();
-
-  // 指の境目と親指のオレンジ色ライン（#ef9645）
-  ctx.strokeStyle = "#ef9645";
-  ctx.lineWidth = 1.3;
-  ctx.lineCap = "round";
-
-  // 折りたたんだ指の下のカーブ
-  ctx.beginPath();
-  ctx.moveTo(hx - 8.6, hy + 1.8);
-  ctx.quadraticCurveTo(hx - 6.6, hy + 4.0, hx - 4.8, hy + 1.8);
-  ctx.quadraticCurveTo(hx - 2.7, hy + 4.0, hx - 0.8, hy + 1.8);
-  ctx.stroke();
-
-  // 指同士の縦の区切り線
-  ctx.beginPath();
-  ctx.moveTo(hx - 4.8, hy - 4.8);
-  ctx.lineTo(hx - 4.8, hy + 1.8);
-  ctx.moveTo(hx - 0.8, hy - 5.2);
-  ctx.lineTo(hx - 0.8, hy + 1.8);
-  ctx.stroke();
-
-  // 横に重なった親指
-  ctx.fillStyle = "#ffdc5d";
-  ctx.beginPath();
-  ctx.roundRect(hx - 1.5, hy - 3.2, 8.2, 5.2, 2.5);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(hx + 6.4, hy - 3.0);
-  ctx.lineTo(hx + 0.5, hy - 3.0);
-  ctx.quadraticCurveTo(hx - 2.2, hy - 0.6, hx + 0.5, hy + 2.0);
-  ctx.lineTo(hx + 4.8, hy + 2.0);
-  ctx.stroke();
-
-  // 親指の付け根のカーブ（手のひらのシワ）
-  ctx.beginPath();
-  ctx.moveTo(hx + 3.2, hy + 2.4);
-  ctx.quadraticCurveTo(hx + 0.2, hy + 5.2, hx + 0.6, hy + 9.4);
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-// スタンプの上にダークグレーのチャット吹き出しを描画
-function drawCommentBubble(enemy) {
-  ctx.save();
-  ctx.font = "bold 10px sans-serif";
-  const text = enemy.comment;
-  const padX = 6;
-  const textW = ctx.measureText(text).width;
-  const bw = textW + padX * 2;
-  const bh = 18;
-
-  let bx = enemy.x + enemy.w / 2 - bw / 2;
-  // 画面外にはみ出さないようクランプ
-  if (bx < 4) bx = 4;
-  if (bx + bw > canvas.width - 4) bx = canvas.width - 4 - bw;
-  const by = Math.max(36, enemy.y - bh - 7);
-
-  // ダークグレーの吹き出し本体
-  ctx.fillStyle = "rgba(30, 34, 46, 0.92)";
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.55)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.roundRect(bx, by, bw, bh, 5);
-  ctx.fill();
-  ctx.stroke();
-
-  // 吹き出しの下向き三角
-  const tipX = Math.max(bx + 8, Math.min(bx + bw - 8, enemy.x + enemy.w / 2));
-  ctx.beginPath();
-  ctx.moveTo(tipX - 4, by + bh);
-  ctx.lineTo(tipX + 4, by + bh);
-  ctx.lineTo(tipX, by + bh + 5);
-  ctx.closePath();
-  ctx.fill();
-
-  // コメント文字
-  ctx.fillStyle = "#f1f5f9";
-  ctx.fillText(text, bx + padX, by + 13);
-  ctx.restore();
-}
-
-// ④ 描く：配列の敵を1体ずつ取り出して描く
-function drawEnemies() {
-  for (const enemy of enemies) {
-    drawNerdStamp(enemy.x, enemy.y);
-    drawCommentBubble(enemy);
+    if (!synced && sx > -60 && sx < canvas.width + 60) {
+      Animator.drawAnimatedFallback(
+        ctx,
+        e.assetKey,
+        sx + vibX,
+        ecy - 3,
+        e.drawW,
+        e.drawH,
+        e.facing,
+        e.rot,
+        timeSec
+      );
+    }
   }
 }

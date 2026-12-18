@@ -2,33 +2,43 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>OW配信防衛！講釈オタクBAN</title>
-  <style>
-    body {
-      margin: 0;
-      background: #0b0e17;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
-    }
-    canvas {
-      border: 2px solid #2b3553;
-      box-shadow: 0 0 28px rgba(0, 0, 0, 0.7);
-      image-rendering: pixelated;
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BANANA CAT SWING!! 〜猫ミーム大脱走〜</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <canvas id="canvas" width="640" height="360"></canvas>
+  <main id="game-shell">
+    <header class="top-banner">
+      <div class="brand-badge">
+        <span class="badge-dot"></span>
+        <span class="brand-title">BANANA CAT SWING!!</span>
+        <span class="brand-sub">猫ミーム大脱走</span>
+      </div>
+      <div class="top-controls">
+        <span class="mini-hint">移動: A/D・←/→ ｜ ジャンプ: ↑/E ｜ ワイヤー: 左クリック長押し / W / Shift ｜ 発射: 右クリック / Space</span>
+        <button id="mute-btn" type="button" title="音のオン・オフ (M)">🔊 SOUND ON</button>
+      </div>
+    </header>
+
+    <div id="stage-frame">
+      <canvas id="game-canvas" width="640" height="360"></canvas>
+      <div id="gif-layer" aria-hidden="true"></div>
+    </div>
+
+    <footer class="bottom-strip">
+      <span>🍌 スイング中に発射すると<strong>強化バナナの皮</strong>！敵を巻き込んで連鎖コンボ＆ハッピー猫発動！</span>
+      <span class="pause-hint">P: 一時停止 ／ R: やり直し ／ M: ミュート</span>
+    </footer>
+  </main>
 
   <script src="tools.js"></script>
+  <script src="audio.js"></script>
+  <script src="animator.js"></script>
   <script src="stage.js"></script>
+  <script src="fx.js"></script>
+  <script src="bullet.js"></script>
   <script src="player.js"></script>
   <script src="enemy.js"></script>
-  <script src="waveEnemy.js"></script>
-  <script src="mouse.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

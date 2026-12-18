@@ -1,299 +1,428 @@
-// 全体の流れ：ゲームの状態を見て、動かす・描く
+// main.js：ゲーム状態管理、HUD、進行度バー、入力イベント、メインループ
 
-const TARGET_BAN = 15;
-const TIME_LIMIT = 45;
+let gameState = "title"; // "title" | "play" | "pause" | "clear" | "gameover"
+let score = 0;
+let bestScore = 0;
+let combo = 0;
+let comboTimer = 0;
+let playTime = 0;
+let globalTime = 0;
 
-let gameState = "title"; // "title"・"play"・"pause"・"gameover"・"clear"
-let timeLeft = TIME_LIMIT;
-let banCount = 0;
-let money = 0;
-let effects = [];
-let clearParticles = [];
+const muteBtn = document.getElementById("mute-btn");
 
-const BAN_SUB_TEXTS = [
-  "ロケットパンチ！",
-  "永久BAN！",
-  "タイムアウト！",
-  "配信妨害排除！"
-];
-
-// ゲームを最初の値に戻す
-function resetGame() {
-  resetPlayer();
-  resetEnemies();
-  resetWaveEnemies();
-  timeLeft = TIME_LIMIT;
-  banCount = 0;
-  money = 0;
-  effects = [];
-  clearParticles = [];
+function syncMuteButton() {
+  if (!muteBtn) return;
+  const muted = AudioFX.isMuted();
+  muteBtn.textContent = muted ? "🔇 SOUND OFF" : "🔊 SOUND ON";
+  muteBtn.classList.toggle("muted", muted);
 }
 
-// 始める：最初の値に戻してから、プレイ中にする
+if (muteBtn) {
+  muteBtn.addEventListener("click", () => {
+    AudioFX.toggleMute();
+    syncMuteButton();
+    muteBtn.blur();
+  });
+}
+
+function addScore(points) {
+  score += points;
+  if (score > bestScore) bestScore = score;
+}
+
+function registerCombo() {
+  combo += 1;
+  comboTimer = 2.6;
+  return combo;
+}
+
+function resetCombo() {
+  combo = 0;
+  comboTimer = 0;
+}
+
+function resetGame() {
+  // DOM増殖・メモリリークを完全に防ぐため一括破棄してから再生成
+  Animator.clearAll();
+  FX.reset();
+  resetBullets();
+  resetPlayer();
+  resetEnemies();
+  resetCamera();
+
+  score = 0;
+  combo = 0;
+  comboTimer = 0;
+  playTime = 0;
+}
+
 function startGame() {
+  AudioFX.unlock();
   resetGame();
   gameState = "play";
 }
 
-// BAN＆集金エフェクトを生成
-function spawnBanEffect(x, y, reward) {
-  const usePhrase = Math.random() < 0.35;
-  const subText = usePhrase
-    ? BAN_SUB_TEXTS[Math.floor(Math.random() * BAN_SUB_TEXTS.length)]
-    : "+¥" + reward.toLocaleString();
-  effects.push({
-    x: x,
-    y: y,
-    vy: -55,
-    life: 0.95,
-    maxLife: 0.95,
-    mainText: "BAN!!",
-    subText: subText,
-    color: usePhrase ? "#38bdf8" : "#ffd43b"
-  });
+// 座標変換：レスポンシブ表示されている Canvas のクライアント座標 → 論理座標 (640x360)
+function updatePointerCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  mouse.sx = clamp(((e.clientX - rect.left) / rect.width) * canvas.width, 0, canvas.width);
+  mouse.sy = clamp(((e.clientY - rect.top) / rect.height) * canvas.height, 0, canvas.height);
+  updateMouseWorld();
 }
 
-// クリア画面のスパチャ＆コイン演出を初期化
-function initClearEffects() {
-  clearParticles = [];
-  const colors = ["#e03131", "#f59f00", "#2f9e44", "#ffd43b"];
-  const labels = ["¥10,000", "¥5,000", "¥2,000", "¥1,000", "★"];
-  for (let i = 0; i < 42; i++) {
-    const isCoin = i % 3 === 0;
-    clearParticles.push({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height - canvas.height,
-      vx: (Math.random() - 0.5) * 45,
-      vy: 65 + Math.random() * 95,
-      isCoin: isCoin,
-      color: colors[i % colors.length],
-      label: labels[i % labels.length],
-      size: isCoin ? 7 + Math.random() * 4 : 10
-    });
+canvas.addEventListener("pointermove", (e) => {
+  updatePointerCoords(e);
+});
+
+canvas.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+});
+
+canvas.addEventListener("pointerdown", (e) => {
+  AudioFX.unlock();
+  updatePointerCoords(e);
+
+  if (gameState === "title" || gameState === "gameover" || gameState === "clear") {
+    if (e.button === 0) {
+      startGame();
+    }
+    return;
   }
-}
 
-function updateEffects(dt) {
-  for (const ef of effects) {
-    ef.y += ef.vy * dt;
-    ef.life -= dt;
+  if (gameState !== "play") return;
+
+  if (e.button === 0) {
+    mouse.leftDown = true;
+    tryAttachSwing();
+  } else if (e.button === 2) {
+    mouse.rightDown = true;
+    tryPlayerFire();
   }
-  effects = effects.filter((ef) => ef.life > 0);
-}
+});
 
-function updateClearEffects(dt) {
-  for (const p of clearParticles) {
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    if (p.y > canvas.height + 24) {
-      p.y = -24;
-      p.x = Math.random() * canvas.width;
+window.addEventListener("pointerup", (e) => {
+  if (e.button === 0) {
+    mouse.leftDown = false;
+  } else if (e.button === 2) {
+    mouse.rightDown = false;
+  }
+});
+
+window.addEventListener("blur", () => {
+  mouse.leftDown = false;
+  mouse.rightDown = false;
+  for (const k in keys) keys[k] = false;
+});
+
+document.addEventListener("keydown", (e) => {
+  if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+    e.preventDefault();
+  }
+  AudioFX.unlock();
+  keys[e.code] = true;
+
+  if (e.code === "KeyM" && !e.repeat) {
+    AudioFX.toggleMute();
+    syncMuteButton();
+    return;
+  }
+
+  if (e.code === "Enter" && !e.repeat) {
+    if (gameState === "title" || gameState === "gameover" || gameState === "clear") {
+      startGame();
+      return;
     }
   }
-}
 
-// ゲーム全体のキーボードイベント処理
-document.addEventListener("keydown", (e) => {
-  if (
-    e.code === "Enter" &&
-    (gameState === "title" || gameState === "gameover" || gameState === "clear")
-  ) {
-    startGame();
-  }
-  if (e.code === "KeyP") {
+  if (e.code === "KeyP" && !e.repeat) {
     if (gameState === "play") {
       gameState = "pause";
     } else if (gameState === "pause") {
       gameState = "play";
     }
+    return;
+  }
+
+  if (e.code === "KeyR" && !e.repeat) {
+    if (gameState === "play" || gameState === "pause" || gameState === "gameover" || gameState === "clear") {
+      startGame();
+      return;
+    }
+  }
+
+  if (gameState === "play" && !e.repeat) {
+    if (e.code === "ArrowUp" || e.code === "KeyE") {
+      tryPlayerJump();
+    }
+    if (e.code === "KeyW") {
+      // 支点が近くにあればワイヤー接続、なければジャンプとして機能させて操作ストレスを軽減
+      if (findBestAnchor()) {
+        tryAttachSwing();
+      } else {
+        tryPlayerJump();
+      }
+    }
+    if (e.code === "Space") {
+      tryPlayerFire();
+    }
   }
 });
 
-canvas.addEventListener("pointerdown", () => {
-  if (gameState === "title" || gameState === "gameover" || gameState === "clear") {
-    startGame();
-  }
+document.addEventListener("keyup", (e) => {
+  keys[e.code] = false;
 });
 
 function update(dt) {
+  globalTime += dt;
+
   if (gameState === "clear") {
-    updateClearEffects(dt);
-    updateEffects(dt);
+    FX.update(dt, true);
     return;
   }
+
   if (gameState !== "play") {
-    return; // プレイ中でなければ、動かさない
+    return;
   }
 
-  timeLeft = Math.max(0, timeLeft - dt);
+  // ヒットストップ中は演出のみ更新して物理を止める
+  if (FX.consumeHitstop(dt)) {
+    FX.update(dt, false);
+    return;
+  }
 
-  const prevBottom = player.y + player.h; // 動かす前のプレイヤーの下の辺
+  playTime += dt;
+  if (comboTimer > 0) {
+    comboTimer = Math.max(0, comboTimer - dt);
+    if (comboTimer <= 0) combo = 0;
+  }
+
   updatePlayer(dt);
+  updateCamera(dt, player);
+  updateBullets(dt);
   updateEnemies(dt);
-  collideWithEnemies(prevBottom);
-  updateWaveEnemies(dt);
-  collideWithWaveEnemies();
-  updateEffects(dt);
+  FX.update(dt, false);
 
-  if (gameState === "play" && (player.hp <= 0 || timeLeft <= 0)) {
+  // ゴール ("G") 到達判定
+  if (aabb(player, GOAL_RECT)) {
+    const timeBonus = Math.max(0, Math.round((60 - playTime) * 20));
+    addScore(1000 + timeBonus);
+    gameState = "clear";
+    player.swinging = false;
+    player.anchor = null;
+    AudioFX.clearFanfare();
+    FX.spawnConfetti();
+    FX.triggerHappyCutin("GOAL!! HAPPY!!");
+    return;
+  }
+
+  // ゲームオーバー判定
+  if (player.hp <= 0) {
     gameState = "gameover";
+    player.swinging = false;
+    player.anchor = null;
+    AudioFX.gameOver();
   }
 }
 
-// プレイ中のHUD描画（画面上部）
 function drawHUD() {
   ctx.save();
-  // 右上HUDバー背景
-  ctx.fillStyle = "rgba(10, 14, 24, 0.78)";
-  ctx.fillRect(194, 6, canvas.width - 202, 24);
-  ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(194, 6, canvas.width - 202, 24);
 
-  // メンタル（ハート表示：減るほど赤く点滅）
-  const lowMental = player.hp <= 2;
-  const blinkOn = Math.floor(performance.now() / 220) % 2 === 0;
-  ctx.font = "bold 13px sans-serif";
-  let hearts = "";
+  // 上部半透明HUDバー（濃いめにして雲や背景に負けない視認性を確保）
+  ctx.fillStyle = "rgba(11, 14, 32, 0.92)";
+  ctx.fillRect(0, 0, canvas.width, 34);
+  ctx.fillStyle = "rgba(255, 224, 51, 0.7)";
+  ctx.fillRect(0, 33, canvas.width, 1.5);
+
+  // 左：HPハート表示
+  ctx.font = "bold 14px sans-serif";
   for (let i = 0; i < MAX_HP; i++) {
-    hearts += i < player.hp ? "♥" : "♡";
+    const hx = 12 + i * 18;
+    ctx.fillStyle = i < player.hp ? "#ff4fa3" : "rgba(255, 255, 255, 0.2)";
+    ctx.fillText("♥", hx, 22);
   }
-  ctx.fillStyle = lowMental && blinkOn ? "#ff2a2a" : "#ff6b6b";
-  ctx.fillText("メンタル:" + hearts, 202, 23);
 
-  // BAN数
-  ctx.fillStyle = "#e2e8f0";
-  ctx.font = "bold 12px monospace";
-  ctx.fillText("BAN: " + banCount + " / " + TARGET_BAN, 326, 22);
-
-  // 集金額
-  ctx.fillStyle = "#ffd43b";
-  ctx.fillText("収益: ¥" + money.toLocaleString(), 422, 22);
-
-  // 定時までの残り時間（10秒以下で赤文字強調）
-  ctx.fillStyle = timeLeft <= 10 ? "#ff4d4f" : "#38bdf8";
-  ctx.fillText("定時まで: " + timeLeft.toFixed(1) + "s", 530, 22);
-  ctx.restore();
-}
-
-// BANエフェクト描画
-function drawEffects() {
-  ctx.save();
-  ctx.textAlign = "center";
-  for (const ef of effects) {
-    const alpha = Math.max(0, ef.life / ef.maxLife);
-    ctx.globalAlpha = alpha;
-    ctx.font = "bold 18px sans-serif";
-    ctx.strokeStyle = "#000000";
-    ctx.lineWidth = 3;
-    ctx.strokeText(ef.mainText, ef.x, ef.y);
-    ctx.fillStyle = "#ff4d4f";
-    ctx.fillText(ef.mainText, ef.x, ef.y);
-
-    ctx.font = "bold 13px sans-serif";
-    ctx.strokeText(ef.subText, ef.x, ef.y + 16);
-    ctx.fillStyle = ef.color;
-    ctx.fillText(ef.subText, ef.x, ef.y + 16);
-  }
-  ctx.restore();
-}
-
-// クリア時のスパチャ＆コイン描画
-function drawClearEffects() {
-  ctx.save();
-  for (const p of clearParticles) {
-    if (p.isCoin) {
-      ctx.fillStyle = "#ffd43b";
-      ctx.strokeStyle = "#b8860b";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#9c6f00";
-      ctx.font = "bold 9px monospace";
-      ctx.textAlign = "center";
-      ctx.fillText("¥", p.x, p.y + 3);
-    } else {
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.roundRect(p.x - 28, p.y - 10, 56, 20, 5);
-      ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 10px monospace";
-      ctx.textAlign = "center";
-      ctx.fillText(p.label, p.x, p.y + 4);
-    }
-  }
-  ctx.restore();
-}
-
-// 画面のまん中に文字を書く
-function drawMessage(text, sub) {
-  ctx.save();
-  // 読みやすくするための半透明パネル
-  ctx.fillStyle = "rgba(8, 12, 22, 0.82)";
-  ctx.strokeStyle = "rgba(249, 158, 26, 0.6)";
-  ctx.lineWidth = 2;
+  // バナナ強化弾インジケーター
+  const ready = isBananaPowerReady();
+  ctx.fillStyle = ready ? "#ffe033" : "rgba(255, 255, 255, 0.14)";
   ctx.beginPath();
-  ctx.roundRect(42, 108, canvas.width - 84, 118, 12);
+  ctx.roundRect(106, 7, 86, 20, 10);
+  ctx.fill();
+  ctx.fillStyle = ready ? "#1e1b4b" : "#94a3b8";
+  ctx.font = "900 10px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(ready ? "🍌 PEEL READY!" : "💧 TEAR SHOT", 149, 21);
+
+  // 中央：スタート〜ゴールのミニ進行度バー
+  const barX = 208;
+  const barY = 12;
+  const barW = 200;
+  const barH = 10;
+  const progress = clamp((player.x - 40) / (GOAL_RECT.x - 40), 0, 1);
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW, barH, 5);
+  ctx.fill();
+
+  const progGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
+  progGrad.addColorStop(0, "#38e8ff");
+  progGrad.addColorStop(1, "#ffe033");
+  ctx.fillStyle = progGrad;
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, Math.max(8, barW * progress), barH, 5);
+  ctx.fill();
+
+  // バー上の現在位置マーカー＆ゴール旗アイコン
+  const markerX = barX + barW * progress;
+  ctx.fillStyle = "#ffe033";
+  ctx.strokeStyle = "#1e1b4b";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(markerX, barY + barH / 2, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#ff4fa3";
+  ctx.font = "900 9px monospace";
+  ctx.textAlign = "left";
+  ctx.fillText("START", barX - 2, barY - 2);
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ffe033";
+  ctx.fillText("GOAL " + Math.round(progress * 100) + "%", barX + barW + 2, barY - 2);
+
+  // 右：スコア＆コンボ
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 13px monospace";
+  ctx.fillText("SCORE " + score.toLocaleString(), canvas.width - 12, 16);
+
+  ctx.font = "bold 10px monospace";
+  if (combo >= 2) {
+    ctx.fillStyle = "#ffe033";
+    ctx.fillText("🔥 COMBO x" + combo, canvas.width - 12, 29);
+  } else {
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillText("TIME " + playTime.toFixed(1) + "s", canvas.width - 12, 29);
+  }
+
+  ctx.restore();
+}
+
+function drawCenterPanel(title, lines, accentColor) {
+  ctx.save();
+  ctx.fillStyle = "rgba(11, 14, 30, 0.82)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const px = 78;
+  const py = 62;
+  const pw = canvas.width - 156;
+  const ph = 236;
+
+  ctx.fillStyle = "rgba(22, 26, 54, 0.96)";
+  ctx.strokeStyle = accentColor || "#ffe033";
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.roundRect(px, py, pw, ph, 16);
   ctx.fill();
   ctx.stroke();
 
   ctx.textAlign = "center";
-  ctx.fillStyle = "#f8fafc";
-  ctx.font = "bold 24px sans-serif";
-  ctx.fillText(text, canvas.width / 2, 156);
+  ctx.font = "900 26px sans-serif";
+  ctx.fillStyle = accentColor || "#ffe033";
+  ctx.fillText(title, canvas.width / 2, py + 52);
 
-  ctx.fillStyle = "#cbd5e1";
-  ctx.font = "14px sans-serif";
-  ctx.fillText(sub, canvas.width / 2, 194);
+  lines.forEach((line, idx) => {
+    ctx.font = idx === lines.length - 1 ? "900 14px sans-serif" : "bold 13px sans-serif";
+    ctx.fillStyle = idx === lines.length - 1 ? "#38e8ff" : "#e2e8f0";
+    ctx.fillText(line, canvas.width / 2, py + 94 + idx * 28);
+  });
   ctx.restore();
 }
 
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  drawStage();
 
   if (gameState === "title") {
-    drawMessage(
-      "OW配信防衛！講釈オタクBAN",
-      "Enter で遅刻している配信を開始（スペースで多段ジャンプ）"
+    Animator.hideAll();
+    drawStage(globalTime, null, null);
+    drawCenterPanel(
+      "🍌 BANANA CAT SWING!!",
+      [
+        "猫ミーム軍団をかわして64列の横スクロールを駆け抜けろ！",
+        "移動: A/D・←/→　｜　ジャンプ: ↑/E（2段ジャンプ可）",
+        "ワイヤー: 左クリック長押し / W / Shift　｜　発射: 右クリック / Space",
+        "▶ Enter または 画面クリック でスタート！"
+      ],
+      "#ffe033"
     );
-    drawAim();
     return;
   }
 
-  drawEnemies();
-  drawWaveEnemies();
-  drawPlayer();
-  drawEffects();
+  const shake = FX.getShakeOffset();
+  ctx.save();
+  ctx.translate(shake.x, shake.y);
+
+  drawStage(globalTime, player.bestAnchor, player.anchor);
+  drawBullets();
+  drawEnemies(globalTime);
+  drawPlayer(globalTime);
+  FX.drawWorld();
+
+  ctx.restore();
+
   drawHUD();
 
   if (gameState === "pause") {
-    drawMessage("離席中（PAUSE）", "P キーで配信再開");
-  }
-  if (gameState === "gameover") {
-    drawMessage(
-      "ブチギレて配信終了。Z◯TA脱退。",
-      "Enter で西原さんに土下座をしながらやり直す"
+    Animator.hideAll();
+    drawCenterPanel(
+      "⏸ PAUSE",
+      [
+        "猫ミームたちも休憩中...",
+        "P キーでゲーム再開　／　R キーで最初から",
+        "▶ P キーでつづける"
+      ],
+      "#38e8ff"
     );
-  }
-  if (gameState === "clear") {
-    drawClearEffects();
-    drawMessage(
-      "配信でお金を吸い取れた！",
-      "定時前に講釈オタクを全員BAN！ Enter でもう一稼ぎ"
+  } else if (gameState === "clear") {
+    Animator.hideWorldSprites(FX.getHappyAnimId());
+    drawCenterPanel(
+      "🎉 HAPPY CLEAR!! 🎉",
+      [
+        "バナナキャットは無事にゴールへ到着した！",
+        "SCORE: " + score.toLocaleString() + "　｜　CLEAR TIME: " + playTime.toFixed(1) + "s",
+        "BEST SCORE: " + bestScore.toLocaleString(),
+        "▶ Enter または クリック でもう一度遊ぶ！"
+      ],
+      "#4ade80"
     );
+    FX.drawOverlay(globalTime, true);
+  } else if (gameState === "gameover") {
+    Animator.hideAll();
+    drawCenterPanel(
+      "😭 GAME OVER...",
+      [
+        "バナナキャットは泣き崩れてしまった...",
+        "SCORE: " + score.toLocaleString() + "　｜　到達度: " + Math.round(clamp((player.x - 40) / (GOAL_RECT.x - 40), 0, 1) * 100) + "%",
+        "ヒント：スイング中の強化バナナの皮で敵を一掃しよう！",
+        "▶ Enter または クリック でリトライ"
+      ],
+      "#ff4fa3"
+    );
+  } else {
+    FX.drawOverlay(globalTime, false);
+    drawAimReticle(globalTime);
   }
-  drawAim();
 }
 
-let last = performance.now();
+// 起動初期化
+syncMuteButton();
+resetGame();
 
+let lastTime = performance.now();
 function loop(now) {
-  const dt = Math.min((now - last) / 1000, 0.033);
-  last = now;
+  const dt = Math.min((now - lastTime) / 1000, 0.033);
+  lastTime = now;
   update(dt);
   draw();
   requestAnimationFrame(loop);
