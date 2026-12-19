@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SWING RUNNER 3D — 2.5D ターザンアクション</title>
+  <title>NEON WIRE // CORE-0 — 2.5D 高速ワイヤーアクション</title>
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     {
@@ -18,22 +18,38 @@
     <div id="viewport-wrap">
       <div id="canvas-mount"></div>
 
-      <!-- HUD（プレイ中・全画面共通オーバーレイ） -->
+      <!-- 上部 HUD バー -->
       <header id="hud-top">
         <div class="hud-left">
+          <div id="stage-pill" class="hud-pill stage-pill">STAGE 1</div>
           <div id="hp-bar" class="hud-pill" aria-label="HP"></div>
-          <div id="power-badge" class="hud-pill power-normal">NORMAL SHOT</div>
+          <div id="dash-pill" class="hud-pill dash-ready">DASH</div>
+          <div id="power-badge" class="hud-pill power-normal">NORMAL</div>
         </div>
 
         <div class="hud-center">
-          <div class="progress-labels">
-            <span>START</span>
-            <span id="progress-text">0%</span>
-            <span>GOAL</span>
+          <!-- 通常ステージ用：進行度バー -->
+          <div id="progress-wrap">
+            <div class="progress-labels">
+              <span id="stage-name-hud">NEON DISTRICT</span>
+              <span id="progress-text">0%</span>
+              <span id="bpm-text">128 BPM</span>
+            </div>
+            <div class="progress-track">
+              <div id="progress-fill"></div>
+              <div id="progress-dot"></div>
+            </div>
           </div>
-          <div class="progress-track">
-            <div id="progress-fill"></div>
-            <div id="progress-dot"></div>
+
+          <!-- ボス戦用：MAINFRAME CORE-0 専用HPバー -->
+          <div id="boss-bar-wrap" class="hidden">
+            <div class="boss-labels">
+              <span>MAINFRAME CORE-0</span>
+              <span id="boss-phase-text">PHASE 1</span>
+            </div>
+            <div class="boss-track">
+              <div id="boss-hp-fill"></div>
+            </div>
           </div>
         </div>
 
@@ -45,36 +61,51 @@
         </div>
       </header>
 
-      <!-- 独立配置のミュートボタン（pointer-events:none のHUDバーから分離して100%クリック可能に） -->
-      <button id="mute-btn" type="button" title="ミュート切替 (M)">🔊 ON</button>
+      <!-- 独立配置のオーディオコントロール（z-index高・HUD貫通なし） -->
+      <div id="audio-controls">
+        <input id="vol-slider" type="range" min="0" max="100" value="70" title="音量調整" aria-label="音量調整">
+        <button id="mute-btn" type="button" title="ミュート切替 (M)">🔊 ON</button>
+      </div>
 
-      <!-- フローティングコンボ／状態通知 -->
+      <!-- トースト＆ミニマルストーリーバナー -->
       <div id="toast-layer" aria-hidden="true"></div>
+      <div id="story-banner" aria-hidden="true"></div>
 
-      <!-- 操作ヒント（下部バー） -->
+      <!-- 下部操作ヒント -->
       <footer id="hud-bottom">
-        <span>移動: <b>A/D・←/→</b></span>
-        <span>ジャンプ(2段): <b>Space / W</b></span>
-        <span>ワイヤー: <b>左クリック長押し / Shift</b></span>
-        <span>発射: <b>右クリック / J / F</b></span>
-        <span>速度 10.5+ で<b>強化弾</b></span>
-        <span><b>P</b> ポーズ / <b>R</b> リトライ / <b>M</b> 音</span>
+        <span>移動 <b>A/D・←/→</b></span>
+        <span>2段ジャンプ <b>Space/W</b></span>
+        <span>ワイヤー <b>左クリック長押し</b></span>
+        <span>空中ダッシュ <b>Shift/E</b></span>
+        <span>射撃 <b>右クリック/F/J</b></span>
+        <span><b>P</b> ポーズ · <b>R</b> CP復帰 · <b>M</b> 音</span>
       </footer>
 
-      <!-- タイトル / ポーズ / クリア / ゲームオーバー モーダル -->
+      <!-- タイトル / ポーズ / リザルト モーダル -->
       <div id="modal-backdrop" class="visible">
         <div id="modal-card">
-          <div id="modal-badge">2.5D THREE.JS ACTION</div>
-          <h1 id="modal-title">SWING RUNNER 3D</h1>
-          <p id="modal-sub">ワイヤーで空を駆けて、高速強化弾で敵を吹き飛ばし、ゴールゲートへ飛び込め！</p>
-          <div id="modal-stats"></div>
-          <ul id="modal-controls">
-            <li><b>移動</b>：A / D または ← / →</li>
-            <li><b>ジャンプ（2段）</b>：Space / W（コヨーテタイム＆先行入力対応）</li>
-            <li><b>ターザン・スイング</b>：左クリック長押し または Shift（光るリングの支点に自動接続）</li>
-            <li><b>攻撃</b>：右クリック または J / F（スイング高速時は貫通＆連鎖吹き飛ばし強化弾！）</li>
-          </ul>
-          <button id="modal-action-btn" type="button">START GAME (Enter / Click)</button>
+          <div id="modal-badge">SYNTH-SYNC 2.5D CYBER ACTION</div>
+          <h1 id="modal-title">NEON WIRE // CORE-0</h1>
+          <p id="modal-story">コアを奪われたネオン都市。最上層のメインフレーム「CORE-0」まで駆け上がれ。</p>
+
+          <!-- ステージセレクト（タイトル＆クリア時表示） -->
+          <div id="stage-select" class="stage-select">
+            <button class="stage-btn active" data-stage="0" type="button"><b>01</b><span>NEON DISTRICT</span><small>128 BPM</small></button>
+            <button class="stage-btn" data-stage="1" type="button"><b>02</b><span>VERTICAL SPIRE</span><small>138 BPM</small></button>
+            <button class="stage-btn" data-stage="2" type="button"><b>03</b><span>CORE APPROACH</span><small>145 BPM</small></button>
+            <button class="stage-btn boss-btn" data-stage="3" type="button"><b>BOSS</b><span>CORE-0</span><small>152 BPM</small></button>
+          </div>
+
+          <!-- リザルト詳細（ランク評価 S/A/B/C） -->
+          <div id="result-box" class="hidden">
+            <div id="rank-badge">S</div>
+            <div id="result-metrics"></div>
+          </div>
+
+          <div class="modal-actions">
+            <button id="modal-primary-btn" type="button">START MISSION (Enter)</button>
+            <button id="modal-secondary-btn" class="secondary hidden" type="button">STAGE SELECT</button>
+          </div>
         </div>
       </div>
     </div>
