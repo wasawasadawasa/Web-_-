@@ -181,7 +181,6 @@ export class BossCore {
     if (nextPhase !== this.phase) {
       this.phase = nextPhase;
       audio.bossPhase();
-      fx.addShake(0.38, 0.45);
       fx.spawnWaveRing(this.cx, this.cy, 0xffffff, 1.0, 7.0, 0.5);
       if (this.phase === 2) {
         this.floorHazardActive = true;
@@ -358,7 +357,7 @@ export class BossCore {
           for (const l of this.lasers) l.mesh.visible = false;
           audio.bossExplode();
           fx.addSlowmo(0.22, 1.1);
-          fx.addShake(0.42, 1.0);
+          fx.addShake(CONFIG.CAMERA.SHAKE_BOSS_KILL_MAG, CONFIG.CAMERA.SHAKE_BOSS_KILL_DUR);
           fx.spawnConfetti(this.cx, hoverY);
           fx.showToast("CORE-0 DESTROYED!!", "#4ade80");
           break;

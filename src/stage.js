@@ -437,26 +437,23 @@ export class Stage {
   updateVisuals(timeSec, beatState, lockedAnchor, activeAnchor, aimWorld) {
     const pulse = beatState.beatPulse;
 
-    // 1. 背景モノリス＆浮遊キューブのビート同期
+    // 1. 背景モノリス＆浮遊キューブ（酔い・チラつき防止のためビート伸縮を停止し静かに配置）
     for (const m of this.bgMonoliths) {
-      const stretch = 1 + pulse * 0.09 * (0.6 + 0.4 * Math.sin(m.phase + timeSec));
-      m.mesh.scale.y = m.baseH * stretch;
+      m.mesh.scale.y = m.baseH;
     }
     for (const c of this.bgCubes) {
-      c.mesh.rotation.x = timeSec * 0.8 + c.phase;
-      c.mesh.rotation.y = timeSec * 1.1 + c.phase;
-      c.mesh.position.y = c.baseY + Math.sin(timeSec * 1.6 + c.phase) * 0.35;
-      c.mesh.scale.setScalar(0.95 + pulse * 0.25);
+      c.mesh.rotation.y = timeSec * 0.4 + c.phase;
+      c.mesh.scale.setScalar(1.0);
     }
 
-    // 足場エッジ＆モノリスのビート脈動（眩しすぎない絶妙なコントラスト）
+    // 足場エッジ＆モノリス（チラつき防止のため固定輝度）
     if (this.edgeMats.length >= 2) {
-      this.edgeMats[0].emissiveIntensity = 0.36 + pulse * 0.4;
-      this.edgeMats[1].opacity = 0.45 + pulse * 0.32;
+      this.edgeMats[0].emissiveIntensity = 0.42;
+      this.edgeMats[1].opacity = 0.52;
     }
     if (this.edgeMats.length >= 4) {
-      this.edgeMats[2].emissiveIntensity = 0.06 + pulse * 0.1;
-      this.edgeMats[3].opacity = 0.14 + pulse * 0.14;
+      this.edgeMats[2].emissiveIntensity = 0.08;
+      this.edgeMats[3].opacity = 0.16;
     }
 
     // 2. 支点の拍動（背景と同化しないようシアン/ライム/ゴールドで明確に差別化）

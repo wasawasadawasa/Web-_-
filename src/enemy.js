@@ -195,7 +195,7 @@ export class EnemyManager {
     callbacks.onScore(pts);
     callbacks.onEnemyKill();
     audio.defeat(isChain || combo >= 2);
-    fx.addShake(0.18 + Math.min(0.16, combo * 0.03), 0.14);
+    fx.addShake(CONFIG.CAMERA.SHAKE_KILL_MAG, CONFIG.CAMERA.SHAKE_KILL_DUR);
     fx.addHitstop(0.038);
     fx.burst(enemy.x + enemy.w * 0.5, enemy.y + enemy.h * 0.5, 0, 0xfacc15, 14, 9.5, 0.16);
     fx.showToast(isChain ? `CHAIN x${combo}!! +${pts}` : `BLAST!! +${pts}`, "#facc15");
@@ -384,6 +384,7 @@ export class EnemyManager {
               callbacks.onScore(pts);
               callbacks.onEnemyKill();
               audio.defeat(combo >= 2);
+              fx.addShake(CONFIG.CAMERA.SHAKE_KILL_MAG, CONFIG.CAMERA.SHAKE_KILL_DUR);
               fx.burst(ecx, ecy, 0, e.mat.color.getHex(), 12, 8.0, 0.15);
               if (combo >= 2) fx.showToast(`COMBO x${combo} +${pts}`, "#38bdf8");
               break;

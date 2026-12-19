@@ -78,8 +78,9 @@ export class FXManager {
     this.slowmoTimer = Math.max(this.slowmoTimer, dur);
   }
 
-  addFovKick(amount) {
-    this.fovKick = Math.min(16, Math.max(this.fovKick, amount));
+  addFovKick() {
+    // 酔い防止のためFOVの動的変化は完全停止
+    this.fovKick = 0;
   }
 
   getTimeScale(realDt) {

@@ -296,9 +296,7 @@ export class Player {
     this.scaleY = 0.74;
 
     audio.dash();
-    fx.addFovKick(CONFIG.DASH.FOV_BOOST);
     fx.addHitstop(CONFIG.DASH.HITSTOP);
-    fx.addShake(0.14, 0.12);
     const c = this.getCenter();
     fx.spawnWaveRing(c.x, c.y, 0x22d3ee, 0.4, 2.2, 0.25);
     fx.burst(c.x, c.y, 0, 0x22d3ee, 10, 8.0, 0.13);
@@ -356,7 +354,7 @@ export class Player {
     this.scaleX = 1.32;
     this.scaleY = 0.72;
     audio.damage();
-    fx.addShake(0.32, 0.24);
+    fx.addShake(CONFIG.CAMERA.SHAKE_DAMAGE_MAG, CONFIG.CAMERA.SHAKE_DAMAGE_DUR);
     fx.addHitstop(0.05);
     fx.burst(this.x + this.w * 0.5, this.y + this.h * 0.5, 0, 0xf43f5e, 14, 8.5, 0.15);
     if (onDamaged) onDamaged();

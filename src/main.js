@@ -178,8 +178,8 @@ function loadStage(stageIdx, keepCheckpoint = false) {
   input.left = input.right = input.up = input.down = input.swingHold = input.fireHold = false;
   player.reset(activeCheckpoint.x, activeCheckpoint.y, true);
 
-  camX = Math.max(8, player.x + 2);
-  camY = Math.max(4.5, player.y + 2);
+  camX = Math.max(8, player.x);
+  camY = stage.worldH * 0.5;
   currentFov = CONFIG.CAMERA.BASE_FOV;
 
   // UI更新
@@ -374,7 +374,7 @@ const callbacks = {
     comboTimer = 0;
     player.hp = Math.max(0, player.hp - 1);
     audio.damage();
-    fx.addShake(0.32, 0.25);
+    fx.addShake(CONFIG.CAMERA.SHAKE_DAMAGE_MAG, CONFIG.CAMERA.SHAKE_DAMAGE_DUR);
     if (player.hp > 0) {
       player.reset(activeCheckpoint.x, activeCheckpoint.y, false);
       player.hitTimer = CONFIG.PLAYER.HIT_INVULN_TIME;
@@ -559,66 +559,41 @@ window.addEventListener("keyup", (e) => {
   if (e.code === "KeyF" || e.code === "KeyJ") input.fireHold = false;
 });
 
-function updateCamera(dt, beatState) {
+function updateCamera(dt) {
+  // 酔い防止：FOV・Y軸・ロールは完全固定。横スクロールのX軸追従のみ滑らかに実施
+  currentFov = CONFIG.CAMERA.BASE_FOV;
+  if (camera.fov !== currentFov) {
+    camera.fov = currentFov;
+    camera.updateProjectionMatrix();
+  }
+
   const halfH = Math.tan((currentFov * Math.PI) / 360) * CONFIG.CAMERA.Z_DIST;
   const halfW = halfH * camera.aspect;
   const minX = Math.min(stage.worldW * 0.5, Math.max(7.0, halfW - 0.5));
   const maxX = Math.max(minX, stage.worldW - minX);
 
+  camY = stage.worldH * 0.5;
+
   if (gameState === "title") {
-    // タイトル画面：ライブ背景を優雅にパンするカメラ
-    const span = Math.max(2, maxX - minX);
-    camX = minX + (0.5 - 0.5 * Math.cos(globalTime * 0.18)) * span;
-    camY = stage.worldH * 0.48 + Math.sin(globalTime * 0.4) * 0.8;
-    currentFov = CONFIG.CAMERA.BASE_FOV;
+    // タイトル画面のカメラ自動パンは停止（開始位置で固定）
+    camX = minX;
   } else {
     const level = LEVELS[currentStageIdx];
     const targetX = level.isBoss
-      ? stage.worldW * 0.5 + (player.x - stage.worldW * 0.5) * 0.25
-      : Math.max(
-          minX,
-          Math.min(
-            maxX,
-            player.x +
-              Math.max(-CONFIG.CAMERA.LOOK_AHEAD_MAX_X, Math.min(CONFIG.CAMERA.LOOK_AHEAD_MAX_X, player.vx * CONFIG.CAMERA.LOOK_AHEAD_X)) +
-              player.facing * CONFIG.CAMERA.FACING_OFFSET
-          )
-        );
-
-    const fallAhead = player.vy < -7 ? CONFIG.CAMERA.LOOK_AHEAD_Y_FALL : 0;
-    const targetY = level.isBoss
-      ? 6.6 + (player.y - 5.0) * 0.22
-      : Math.max(4.4, Math.min(stage.worldH - 2.2, player.y + 1.8 + fallAhead));
-
+      ? stage.worldW * 0.5
+      : Math.max(minX, Math.min(maxX, player.x));
     camX += (targetX - camX) * (1 - Math.exp(-CONFIG.CAMERA.SMOOTH_X * dt));
-    camY += (targetY - camY) * (1 - Math.exp(-CONFIG.CAMERA.SMOOTH_Y * dt));
-
-    // 速度＆ダッシュに応じたダイナミックFOV拡大（疾走感を大幅増幅）
-    const speedExtra = Math.max(0, (player.getSpeed() - 8.5) * 0.65);
-    const targetFov = Math.min(
-      CONFIG.CAMERA.MAX_FOV,
-      CONFIG.CAMERA.BASE_FOV + speedExtra + fx.fovKick + beatState.beatPulse * 0.7
-    );
-    currentFov += (targetFov - currentFov) * (1 - Math.exp(-9.0 * dt));
   }
-
-  camera.fov = currentFov;
-  camera.updateProjectionMatrix();
 
   const shake = fx.getShakeOffset();
   camera.position.set(camX + shake.x, camY + shake.y, CONFIG.CAMERA.Z_DIST);
-  camera.lookAt(camX + shake.x * 0.4, camY - 0.35 + shake.y * 0.4, 0);
+  camera.lookAt(camX + shake.x, camY + shake.y, 0);
 
-  // ライト＆シャドウ追従＋ボスフェーズ3の色温度演出
+  // ライトは固定輝度・固定色温度（画面フラッシュやチラつきをオフ）
   dirLight.position.set(camX + 8, camY + 14, 12);
   dirLight.target.position.set(camX, camY - 2, 0);
-  if (boss.active && boss.phase === 3) {
-    dirLight.intensity = 1.35 + beatState.beatPulse * 0.9;
-    dirLight.color.setHex(beatState.barBeat % 2 === 0 ? 0xffffff : 0xfda4af);
-  } else {
-    dirLight.intensity = 1.25 + beatState.beatPulse * 0.25;
-    dirLight.color.setHex(0xffffff);
-  }
+  dirLight.intensity = 1.3;
+  dirLight.color.setHex(0xffffff);
 }
 
 function update(realDt) {

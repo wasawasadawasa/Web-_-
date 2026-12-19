@@ -30,7 +30,7 @@ export const CONFIG = {
     DURATION: 0.16,
     COOLDOWN: 0.85,
     END_VELOCITY_KEEP: 0.52,
-    FOV_BOOST: 9.0,
+    FOV_BOOST: 0,
     HITSTOP: 0.025,
     GHOST_INTERVAL: 0.032
   },
@@ -103,7 +103,7 @@ export const CONFIG = {
     JUMPPAD_VY: 17.8,
     BOOST_SPEED: 21.5,
     BOOST_RADIUS: 1.4,
-    BOOST_FOV_ADD: 11.0,
+    BOOST_FOV_ADD: 0,
     BOOST_POWER_GRACE: 1.25,
     CRUMBLE_DELAY: 0.6,
     CRUMBLE_RESPAWN: 3.4
@@ -119,15 +119,21 @@ export const CONFIG = {
 
   CAMERA: {
     BASE_FOV: 46,
-    MAX_FOV: 62,
-    Z_DIST: 16.5,
-    LOOK_AHEAD_X: 0.32,
-    LOOK_AHEAD_MAX_X: 4.2,
-    LOOK_AHEAD_Y_FALL: -1.6,
-    FACING_OFFSET: 1.3,
-    SMOOTH_X: 7.8,
-    SMOOTH_Y: 4.6,
-    MAX_SHAKE: 0.42
+    MAX_FOV: 46,
+    Z_DIST: 19.5,
+    LOOK_AHEAD_X: 0,
+    LOOK_AHEAD_MAX_X: 0,
+    LOOK_AHEAD_Y_FALL: 0,
+    FACING_OFFSET: 0,
+    SMOOTH_X: 6.0,
+    SMOOTH_Y: 0,
+    MAX_SHAKE: 0.14,
+    SHAKE_DAMAGE_MAG: 0.08,
+    SHAKE_DAMAGE_DUR: 0.1,
+    SHAKE_KILL_MAG: 0.045,
+    SHAKE_KILL_DUR: 0.07,
+    SHAKE_BOSS_KILL_MAG: 0.12,
+    SHAKE_BOSS_KILL_DUR: 0.12
   },
 
   SCORE: {
