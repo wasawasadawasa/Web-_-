@@ -1,4 +1,4 @@
-// src/levels.js：ロープアクション中心・長尺マリオ風起承転結・ギミック/敵を厳選した全4ステージ（CPなし）
+// src/levels.js：長尺化（116〜132列）・床大幅削減・最小ジョイント＆ダッシュ必須の全4ステージ
 
 function buildGrid(cols, rows, drawFn) {
   const grid = Array.from({ length: rows }, () => Array(cols).fill("."));
@@ -27,87 +27,84 @@ function buildGrid(cols, rows, drawFn) {
 
 export const LEVELS = [
   // =========================================================================
-  // STAGE 1: NEON DISTRICT（88列 × 14行 / ロープ基本＆連続スイング導入 / 128 BPM）
-  // 起：平地→小段差 / 承：初ロープ谷→高台 / 転：3連続スイング区間 / 結：階段→ゴール
+  // STAGE 1: NEON DISTRICT（116列 × 14行 / 最小3ジョイント・ギミック0・敵2体）
+  // 序盤ダッシュ必須ギャップ(13u) → 必須1点スイング(18u) → 1点+ダッシュ大渓谷(21u) → 賭けスイング(20u)
   // =========================================================================
   {
     id: 0,
     code: "STAGE 01",
     name: "NEON DISTRICT",
-    story: "ロープを掴んで振り子で飛び、ネオン都市を駆け抜けろ。",
+    story: "空中ダッシュと最小限のロープ支点だけで大渓谷を飛び越えろ。",
     bpm: 128,
     trackIndex: 0,
     isBoss: false,
-    parTime: 44,
+    parTime: 48,
     theme: {
       bg: 0x070d1c,
       fog: 0x070d1c,
-      fogDensity: 0.017,
+      fogDensity: 0.016,
       accent: 0x22d3ee,
       secondary: 0x38bdf8,
       blockBody: 0x16223d,
       blockEdge: 0x22d3ee,
       lightColor: 0xbae6fd
     },
-    start: { x: 2.5, y: 1.0 },
-    map: buildGrid(88, 14, ({ fillRect, setTile }) => {
-      // 起：安全な平地 → 小段差（0..25）
-      fillRect(0, 0, 26, 1, "#");
-      fillRect(12, 1, 4, 1, "#"); // y=2
-      fillRect(16, 1, 4, 2, "#"); // y=3
-      fillRect(20, 1, 6, 3, "#"); // y=4
+    start: { x: 2.5, y: 4.0 },
+    map: buildGrid(116, 14, ({ fillRect, setTile }) => {
+      // 起：短いスタート足場 (0..11) → ダッシュ必須ギャップ (12..24, 幅13u) → 着地島 (25..31)
+      fillRect(0, 0, 12, 4, "#");
+      fillRect(25, 0, 7, 4, "#");
 
-      // 承：最初のロープ谷（26..33）→ 中盤高台＆マリオ風浮き足場（34..51）
-      fillRect(34, 0, 18, 4, "#");
-      fillRect(40, 6, 5, 1, "#"); // 上段の小足場
+      // 承：必須1ジョイント渓谷 (32..49, 幅18u) → 中盤島 (50..56)
+      fillRect(50, 0, 7, 4, "#");
 
-      // 転：見せ場の3連続ロープスイング区間（52..77）
-      fillRect(61, 0, 4, 4, "#"); // 中継の安心小島
-      fillRect(78, 0, 10, 5, "#"); // 結：ゴールテラス
+      // 転：必須1ジョイント＋ダッシュ大渓谷 (57..75, 幅19u) → 高め小島 (76..81, y=5)
+      fillRect(76, 0, 6, 5, "#");
 
-      // スパースなロープ支点（間隔8〜10uでリズムよく連続スイング）
-      setTile(29, 10, "A");
-      setTile(55, 10, "A");
+      // 結：最後の一発勝負スイング渓谷 (82..100, 幅19u) → ゴール島 (101..115, y=5)
+      fillRect(101, 0, 15, 5, "#");
+
+      // 最小限の3ジョイント（余分な支点ゼロ）
+      setTile(40, 11, "A");
       setTile(65, 11, "A");
-      setTile(73, 11, "A");
+      setTile(90, 11, "A");
 
-      setTile(84, 5, "G");
+      setTile(112, 5, "G");
     }),
     tutorials: [
-      { id: "swing", x: 29.0, y: 12.2, title: "WIRE SWING", sub: "左クリック長押しでスイング", trigger: "swing" },
-      { id: "shoot", x: 42.5, y: 9.2, title: "SHOT", sub: "右クリック / F で向き方向へ射撃", trigger: "shoot" },
-      { id: "dash", x: 63.0, y: 7.4, title: "AIR DASH", sub: "Shift / E で空中ダッシュ", trigger: "dash" }
+      { id: "dash", x: 14.5, y: 8.2, title: "AIR DASH", sub: "2段ジャンプ + Shift/E で飛び越えろ", trigger: "dash" },
+      { id: "swing", x: 36.0, y: 8.4, title: "WIRE SWING", sub: "左クリック長押しで振り子スイング", trigger: "swing" },
+      { id: "shoot", x: 53.0, y: 8.0, title: "SHOT", sub: "右クリック / F で向き方向へ射撃", trigger: "shoot" }
     ],
     gimmicks: [
-      { type: "hazard", x: 26, y: 0.2, w: 8 },
-      { type: "hazard", x: 52, y: 0.2, w: 9 },
-      { type: "hazard", x: 65, y: 0.2, w: 13 }
+      { type: "hazard", x: 12, y: 0.2, w: 13 },
+      { type: "hazard", x: 32, y: 0.2, w: 18 },
+      { type: "hazard", x: 57, y: 0.2, w: 19 },
+      { type: "hazard", x: 82, y: 0.2, w: 19 }
     ],
     enemies: [
-      { type: "patrol", x: 17.5, y: 3.0 },
-      { type: "patrol", x: 38.0, y: 4.0 },
-      { type: "wave", x: 48.0, y: 5.5 },
-      { type: "patrol", x: 80.5, y: 5.0 }
+      { type: "patrol", x: 53.0, y: 4.0 },
+      { type: "patrol", x: 106.0, y: 5.0 }
     ]
   },
 
   // =========================================================================
-  // STAGE 2: VERTICAL SPIRE（92列 × 14行 / 高低差＆連続スイング / 138 BPM）
-  // ジャンプ台は象徴的な1箇所のみ、ブーストリング0、敵5体
+  // STAGE 2: VERTICAL SPIRE（124列 × 14行 / 最小4ジョイント・ギミック2・敵3体）
+  // 高台ダイブスイング → タメ漕ぎ上昇スイング(+3u) → 崩れ足場＋ダッシュ → 頂上への大賭けスイング
   // =========================================================================
   {
     id: 1,
     code: "STAGE 02",
     name: "VERTICAL SPIRE",
-    story: "高層ビルからダイブし、ロープと足場を繋いで頂上を目指せ。",
+    story: "振り子のタメと解放ブーストで高層空間を登り詰めろ。",
     bpm: 138,
     trackIndex: 1,
     isBoss: false,
-    parTime: 52,
+    parTime: 56,
     theme: {
       bg: 0x130820,
       fog: 0x130820,
-      fogDensity: 0.017,
+      fogDensity: 0.016,
       accent: 0xe879f9,
       secondary: 0xc084fc,
       blockBody: 0x26153f,
@@ -115,63 +112,61 @@ export const LEVELS = [
       lightColor: 0xf5d0fe
     },
     start: { x: 2.5, y: 9.0 },
-    map: buildGrid(92, 14, ({ fillRect, setTile }) => {
-      // 起：高台スタート（0..11, y=9）→ ダイブ谷（12..19）
-      fillRect(0, 0, 12, 9, "#");
-      // 承：下層平地＆小段差（20..45）
-      fillRect(20, 0, 26, 2, "#");
-      fillRect(30, 2, 5, 1, "#"); // y=3
-      // 上昇後の中段テラス（49..59, y=7）
-      fillRect(49, 0, 11, 7, "#");
-      // 転：高空連続ロープスイング（60..81）＋中継小島
-      fillRect(69, 5, 4, 1, "#");
-      // 結：頂上ゴール（82..91, y=8）
-      fillRect(82, 0, 10, 8, "#");
+    map: buildGrid(124, 14, ({ fillRect, setTile }) => {
+      // 起：高台スタート (0..9, y=9) → ダイブ必須1ジョイント渓谷 (10..28, 幅19u) → 中段島 (29..37, y=4)
+      fillRect(0, 0, 10, 9, "#");
+      fillRect(29, 0, 9, 4, "#");
 
-      // ロープ支点（間隔8〜10u）
-      setTile(15, 10, "A");
-      setTile(46, 10, "A");
-      setTile(63, 12, "A");
-      setTile(72, 12, "A");
-      setTile(79, 12, "A");
+      // 承：タメ漕ぎ上昇スイング (38..55, 幅18u, y=4->7) → 高台島 (56..64, y=7)
+      fillRect(56, 0, 9, 7, "#");
 
-      setTile(88, 8, "G");
+      // 転：シビアスイング → 崩れる小足場 → ダッシュで着地島 (91..97, y=7)
+      fillRect(91, 0, 7, 7, "#");
+
+      // 結：頂上への大賭け上昇スイング (98..114, 幅17u, y=7->9) → ゴール島 (115..123, y=9)
+      fillRect(115, 0, 9, 9, "#");
+
+      // 最小4ジョイント
+      setTile(18, 11, "A");
+      setTile(46, 11, "A");
+      setTile(73, 12, "A");
+      setTile(106, 12, "A");
+
+      setTile(121, 9, "G");
     }),
     tutorials: [],
     gimmicks: [
-      { type: "hazard", x: 12, y: 0.2, w: 8 },
-      { type: "pulseLaser", x: 32.5, y: 3.0, h: 4.0 },
-      { type: "jumpPad", x: 44.0, y: 2.0, powerY: 17.8, powerX: 2.5 }, // 象徴的な1個のみ
-      { type: "crumblePlatform", x: 64.5, y: 6.0, w: 2.6 },
-      { type: "hazard", x: 46, y: 0.2, w: 3 },
-      { type: "hazard", x: 60, y: 0.2, w: 22 }
+      { type: "pulseLaser", x: 60.5, y: 7.0, h: 4.0 },
+      { type: "crumblePlatform", x: 80.5, y: 6.5, w: 2.8 },
+      { type: "hazard", x: 10, y: 0.2, w: 19 },
+      { type: "hazard", x: 38, y: 0.2, w: 18 },
+      { type: "hazard", x: 65, y: 0.2, w: 26 },
+      { type: "hazard", x: 98, y: 0.2, w: 17 }
     ],
     enemies: [
-      { type: "charger", x: 25.0, y: 2.0 },
-      { type: "patrol", x: 37.5, y: 2.0 },
-      { type: "sniper", x: 53.5, y: 7.0 },
-      { type: "wave", x: 67.0, y: 7.5 },
-      { type: "patrol", x: 84.5, y: 8.0 }
+      { type: "charger", x: 33.5, y: 4.0 },
+      { type: "wave", x: 85.5, y: 8.2 },
+      { type: "sniper", x: 117.5, y: 9.0 }
     ]
   },
 
   // =========================================================================
-  // STAGE 3: CORE APPROACH（96列 × 14行 / 長尺ロープアスレチック / 145 BPM）
-  // ブーストリングは象徴的な1個のみ、ジャンプ台0、敵5体
+  // STAGE 3: CORE APPROACH（132列 × 14行 / 最小4ジョイント・ギミック1・敵3体）
+  // 序盤ダッシュ必須(13u) → 2ジョイント32u大峡谷 → 動く足場＋極限1点スイング(21u) → 最終スイング
   // =========================================================================
   {
     id: 2,
     code: "STAGE 03",
     name: "CORE APPROACH",
-    story: "最上層メインフレームへの最終アプローチ。連続スイングで突破せよ。",
+    story: "途切れた足場と数点のジョイントだけで、132列の空中回廊を横断せよ。",
     bpm: 145,
     trackIndex: 2,
     isBoss: false,
-    parTime: 56,
+    parTime: 62,
     theme: {
       bg: 0x0c0b12,
       fog: 0x0c0b12,
-      fogDensity: 0.017,
+      fogDensity: 0.016,
       accent: 0xf59e0b,
       secondary: 0x22d3ee,
       blockBody: 0x1a1724,
@@ -179,55 +174,51 @@ export const LEVELS = [
       lightColor: 0xfef3c7
     },
     start: { x: 2.5, y: 5.0 },
-    map: buildGrid(96, 14, ({ fillRect, setTile }) => {
-      // 起：平地→小段差（0..15）
-      fillRect(0, 0, 16, 5, "#");
-      fillRect(10, 5, 6, 1, "#"); // y=6
-      // 承：最初のスイング谷（16..27）→ 中盤足場（28..42, y=5）
-      fillRect(28, 0, 15, 5, "#");
-      // 動く足場越え（43..52）→ 中継高台（53..60, y=6）
-      fillRect(53, 0, 8, 6, "#");
-      // 転：4連続ロープスイングの大見せ場（61..85）
-      fillRect(73, 5, 3, 1, "#");
-      // 結：ゴールテラス（86..95, y=7）
-      fillRect(86, 0, 10, 7, "#");
+    map: buildGrid(132, 14, ({ fillRect, setTile }) => {
+      // 起：極小スタート島 (0..8, y=5) → ダッシュ必須ギャップ (9..21, 幅13u) → 小島 (22..27, y=5)
+      fillRect(0, 0, 9, 5, "#");
+      fillRect(22, 0, 6, 5, "#");
 
-      // ロープ支点（間隔8〜9.5u）
-      setTile(21, 11, "A");
-      setTile(48, 11, "A");
-      setTile(64, 12, "A");
-      setTile(72, 12, "A");
-      setTile(81, 12, "A");
+      // 承：2ジョイントのみで渡る32u大峡谷 (28..59) → 中継島 (60..68, y=6)
+      fillRect(60, 0, 9, 6, "#");
 
-      setTile(92, 7, "G");
+      // 転：動く足場 (70.5..76.5) → 極限1点＋ダッシュ渓谷 (79..97, 幅19u) → 終盤小島 (98..104, y=6)
+      fillRect(98, 0, 7, 6, "#");
+
+      // 結：最終上昇スイング (105..122, 幅18u, y=6->8) → ゴール島 (123..131, y=8)
+      fillRect(123, 0, 9, 8, "#");
+
+      // 最小4ジョイント
+      setTile(36, 11, "A");
+      setTile(50, 12, "A");
+      setTile(87, 12, "A");
+      setTile(113, 12, "A");
+
+      setTile(129, 8, "G");
     }),
     tutorials: [],
     gimmicks: [
-      { type: "boostRing", x: 22.0, y: 7.5, vx: 18.5, vy: 2.5 }, // 象徴的な1個のみ
-      { type: "pulseLaser", x: 35.5, y: 5.0, h: 4.0 },
-      { type: "movingPlatform", x1: 44.0, y1: 5.2, x2: 50.0, y2: 5.2, w: 2.8, speed: 1.2 },
-      { type: "hazard", x: 16, y: 0.2, w: 12 },
-      { type: "hazard", x: 43, y: 0.2, w: 10 },
-      { type: "hazard", x: 61, y: 0.2, w: 25 }
+      { type: "movingPlatform", x1: 70.5, y1: 6.0, x2: 76.5, y2: 6.0, w: 2.8, speed: 1.2 },
+      { type: "hazard", x: 9, y: 0.2, w: 13 },
+      { type: "hazard", x: 28, y: 0.2, w: 32 },
+      { type: "hazard", x: 69, y: 0.2, w: 29 },
+      { type: "hazard", x: 105, y: 0.2, w: 18 }
     ],
     enemies: [
-      { type: "shield", x: 31.5, y: 5.0 },
-      { type: "sniper", x: 40.5, y: 5.0 },
-      { type: "charger", x: 56.0, y: 6.0 },
-      { type: "wave", x: 76.0, y: 8.0 },
-      { type: "shield", x: 88.0, y: 7.0 }
+      { type: "shield", x: 64.0, y: 6.0 },
+      { type: "wave", x: 91.5, y: 7.8 },
+      { type: "sniper", x: 125.5, y: 8.0 }
     ]
   },
 
   // =========================================================================
-  // STAGE 4 / BOSS: MAINFRAME CORE-0（30列 × 14行 / 152 BPM）
-  // 向き固定射撃でも左右・中央足場＆スイングから確実にコアへ命中する高さ設計
+  // STAGE 4 / BOSS: MAINFRAME CORE-0（30列 × 14行 / 厳選2ジョイント）
   // =========================================================================
   {
     id: 3,
     code: "BOSS",
     name: "MAINFRAME CORE-0",
-    story: "メインフレーム「CORE-0」起動。ロープで飛び回り、水平射撃でコアを撃ち抜け！",
+    story: "左右2点のジョイントで攻撃をかわし、水平射撃でメインフレームを破壊せよ！",
     bpm: 152,
     trackIndex: 3,
     isBoss: true,
@@ -248,20 +239,16 @@ export const LEVELS = [
       fillRect(0, 0, 1, 14, "#");
       fillRect(29, 0, 1, 14, "#");
 
-      // 左右の階段状足場（段差2uずつ＆1列離して頭ぶつけゼロ、中段y=5から水平射撃でコアy=6.8に余裕命中）
+      // 左右階段足場（1段ジャンプで登れて水平射撃がコア y=6.8 に命中）
       fillRect(1, 2, 3, 1, "#");
       fillRect(5, 4, 4, 1, "#");
       fillRect(26, 2, 3, 1, "#");
       fillRect(21, 4, 4, 1, "#");
-
-      // 中央低め足場（フェーズ2の退避＆踏み台）
       fillRect(12, 3, 6, 1, "#");
 
-      // ロープ空中戦用の厳選4支点
-      setTile(6, 11, "A");
-      setTile(12, 12, "A");
-      setTile(18, 12, "A");
-      setTile(24, 11, "A");
+      // 厳選2ジョイント（4 -> 2へ削減し、スイングの判断と緊張感を高める）
+      setTile(9, 11, "A");
+      setTile(21, 11, "A");
     }),
     tutorials: [],
     gimmicks: [],

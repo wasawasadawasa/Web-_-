@@ -35,12 +35,12 @@ export const CONFIG = {
     GHOST_INTERVAL: 0.035
   },
 
-  // 主役：ロープスイング（速度を微減速し、次の支点・足場を狙いやすい心地よいテンポに）
+  // 主役：ロープスイング（速度を微減速し、最小ジョイントでも確実に吸着できる快適さ）
   SWING: {
     MIN_ATTACH_DIST: 1.6,
-    ATTACH_RANGE: 10.8,
+    ATTACH_RANGE: 11.4,
     MIN_ROPE_LEN: 2.0,
-    MAX_ROPE_LEN: 9.0,
+    MAX_ROPE_LEN: 9.5,
     PUMP_ACCEL: 17.5,          // 24.0 -> 17.5（微減速）
     SWING_GRAVITY: 22.0,       // 26.5 -> 22.0（角速度を穏やかに）
     AIR_DAMPING: 0.09,         // 0.05 -> 0.09（暴走抑制）
