@@ -69,11 +69,11 @@ export class BossCore {
     this.time = 0;
     this.hurtTimer = 0;
     this.laserAngle = 0.4;
-    this.laserState = "warn";
-    this.laserTimer = 1.1;
-    this.barrageTimer = 1.8;
-    this.summonTimer = 4.5;
-    this.shockwaveTimer = 3.5;
+    this.laserState = "idle";
+    this.laserTimer = 2.0; // 開幕2秒の安全な立ち回り猶予
+    this.barrageTimer = 2.6;
+    this.summonTimer = 5.0;
+    this.shockwaveTimer = 3.8;
 
     // 巨大な幾何学コア（八面体）
     const coreGeo = new THREE.OctahedronGeometry(1.45);
@@ -141,7 +141,7 @@ export class BossCore {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(this.cx, this.cy, 0.08);
     this.group.add(mesh);
-    this.shockwaves.push({ mesh, geo, mat, radius: 1.5, speed: 9.2, maxRadius: 15.5 });
+    this.shockwaves.push({ mesh, geo, mat, radius: 1.5, speed: 6.6, maxRadius: 15.5 });
   }
 
   update(dt, beatState, player, bullets, enemies, fx, callbacks) {
@@ -261,7 +261,7 @@ export class BossCore {
       }
     }
 
-    // 2. 放射弾幕＆追尾弾
+    // 2. 放射弾幕＆追尾弾（見てから避けられるよう弾速を大幅に減速）
     this.barrageTimer -= dt;
     if (this.barrageTimer <= 0) {
       if (this.phase === 1) {
@@ -269,24 +269,22 @@ export class BossCore {
         const base = this.time;
         for (let i = 0; i < count; i++) {
           const a = base + (i * Math.PI * 2) / count;
-          bullets.spawnEnemyBullet(this.cx, hoverY, Math.cos(a) * 7.8, Math.sin(a) * 7.8, "normal");
+          bullets.spawnEnemyBullet(this.cx, hoverY, Math.cos(a) * 4.6, Math.sin(a) * 4.6, "normal");
         }
-        this.barrageTimer = 2.4;
+        this.barrageTimer = 2.7;
       } else if (this.phase === 2) {
-        // 追尾ミサイル弾を2発
         const ang = Math.atan2(pc.y - hoverY, pc.x - this.cx);
-        bullets.spawnEnemyBullet(this.cx, hoverY, Math.cos(ang + 0.5) * 7.0, Math.sin(ang + 0.5) * 7.0, "homing");
-        bullets.spawnEnemyBullet(this.cx, hoverY, Math.cos(ang - 0.5) * 7.0, Math.sin(ang - 0.5) * 7.0, "homing");
-        this.barrageTimer = 2.6;
+        bullets.spawnEnemyBullet(this.cx, hoverY, Math.cos(ang + 0.5) * 4.4, Math.sin(ang + 0.5) * 4.4, "homing");
+        bullets.spawnEnemyBullet(this.cx, hoverY, Math.cos(ang - 0.5) * 4.4, Math.sin(ang - 0.5) * 4.4, "homing");
+        this.barrageTimer = 3.0;
       } else {
-        // フェーズ3：追尾＋高速放射
         const ang = Math.atan2(pc.y - hoverY, pc.x - this.cx);
-        bullets.spawnEnemyBullet(this.cx, hoverY, Math.cos(ang) * 8.5, Math.sin(ang) * 8.5, "homing");
+        bullets.spawnEnemyBullet(this.cx, hoverY, Math.cos(ang) * 4.8, Math.sin(ang) * 4.8, "homing");
         for (let k = -1; k <= 1; k++) {
           const a = ang + k * 0.35;
-          bullets.spawnEnemyBullet(this.cx, hoverY, Math.cos(a) * 10.5, Math.sin(a) * 10.5, "normal");
+          bullets.spawnEnemyBullet(this.cx, hoverY, Math.cos(a) * 5.8, Math.sin(a) * 5.8, "normal");
         }
-        this.barrageTimer = 1.9;
+        this.barrageTimer = 2.3;
       }
     }
 

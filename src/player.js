@@ -265,16 +265,15 @@ export class Player {
     audio.wireRelease();
   }
 
-  tryDash(input, aimWorld, fx, onAction) {
+  tryDash(input, fx, onAction) {
     if (this.dashCooldown > 0 || this.dashTimer > 0) return false;
 
-    // 入力方向優先、無入力なら照準方向へダッシュ
+    // 入力方向優先、無入力なら現在の向き（facing）へ水平ダッシュ（マウス非依存）
     let dx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     let dy = (input.up ? 1 : 0) - (input.down ? 1 : 0);
     if (dx === 0 && dy === 0) {
-      const c = this.getCenter();
-      dx = aimWorld.x - c.x;
-      dy = (aimWorld.y - c.y) * 0.65;
+      dx = this.facing;
+      dy = 0;
     }
     const len = Math.hypot(dx, dy) || 1;
     dx /= len;

@@ -1,4 +1,4 @@
-// src/gimmicks.js：6種のステージギミック（ジャンプパッド・ブーストリング・動く足場・崩れる足場・ビートレーザー・ハザード）＋チェックポイント
+// src/gimmicks.js：厳選ギミック（ジャンプパッド・ブーストリング・動く足場・崩れる足場・ビートレーザー・ハザード）※チェックポイント削除済み
 
 import * as THREE from "three";
 import { CONFIG } from "./config.js";
@@ -15,15 +15,11 @@ export class GimmickManager {
     this.scene.add(this.group);
 
     this.items = [];
-    this.checkpoints = [];
     this.disposables = [];
 
-    // 共有ジオメトリ
     this.padGeo = new THREE.BoxGeometry(1.3, 0.24, 1.3);
     this.padArrowGeo = new THREE.ConeGeometry(0.28, 0.45, 4);
     this.boostGeo = new THREE.TorusGeometry(1.15, 0.12, 10, 28);
-    this.cpPillarGeo = new THREE.CylinderGeometry(0.12, 0.16, 2.2, 8);
-    this.cpOrbGeo = new THREE.OctahedronGeometry(0.32);
     this.spikeGeo = new THREE.ConeGeometry(0.32, 0.65, 4);
   }
 
@@ -36,40 +32,12 @@ export class GimmickManager {
     }
     this.disposables = [];
     this.items = [];
-    this.checkpoints = [];
   }
 
   load(level) {
     this.clear();
     const accent = level.theme.accent;
 
-    // チェックポイント生成
-    for (const cp of level.checkpoints || []) {
-      const mat = new THREE.MeshStandardMaterial({
-        color: 0x64748b,
-        emissive: 0x334155,
-        emissiveIntensity: 0.4
-      });
-      this.disposables.push(mat);
-
-      const g = new THREE.Group();
-      const pillar = new THREE.Mesh(this.cpPillarGeo, mat);
-      pillar.position.set(cp.x, cp.y + 1.1, -0.3);
-      const orb = new THREE.Mesh(this.cpOrbGeo, mat);
-      orb.position.set(cp.x, cp.y + 2.4, -0.3);
-      g.add(pillar, orb);
-      this.group.add(g);
-
-      this.checkpoints.push({
-        x: cp.x,
-        y: cp.y,
-        activated: false,
-        mat,
-        orb
-      });
-    }
-
-    // ギミック生成
     for (const spec of level.gimmicks || []) {
       if (spec.type === "jumpPad") {
         const mat = new THREE.MeshStandardMaterial({
@@ -102,7 +70,6 @@ export class GimmickManager {
           arrow
         });
       } else if (spec.type === "boostRing") {
-        // ステージ3のオレンジ背景ともくっきり分離する明るいシアン＆イエロー二重カラー
         const ringCol = level.id === 2 ? 0x22d3ee : 0xfacc15;
         const mat = new THREE.MeshStandardMaterial({
           color: ringCol,
@@ -120,7 +87,7 @@ export class GimmickManager {
           cx: spec.x,
           cy: spec.y,
           vx: spec.vx || CONFIG.GIMMICK.BOOST_SPEED,
-          vy: spec.vy || 3.0,
+          vy: spec.vy || 2.5,
           cooldown: 0,
           mesh,
           mat
@@ -157,7 +124,7 @@ export class GimmickManager {
           prevY: spec.y1,
           w,
           h,
-          speed: spec.speed || 1.4,
+          speed: spec.speed || 1.2,
           phase: 0,
           mesh
         });
@@ -182,7 +149,7 @@ export class GimmickManager {
           y: spec.y,
           w,
           h,
-          state: "solid", // "solid" | "shaking" | "gone"
+          state: "solid",
           timer: 0,
           mesh,
           mat
@@ -220,7 +187,7 @@ export class GimmickManager {
         const mat = new THREE.MeshStandardMaterial({
           color: 0xf43f5e,
           emissive: 0xe11d48,
-          emissiveIntensity: 0.7
+          emissiveIntensity: 0.65
         });
         this.disposables.push(mat);
 
@@ -243,7 +210,6 @@ export class GimmickManager {
     }
   }
 
-  // 動的足場（動く足場・崩れる足場）の着地サポート用リスト
   getSolidPlatforms() {
     const out = [];
     for (const item of this.items) {
@@ -259,44 +225,28 @@ export class GimmickManager {
   update(dt, timeSec, beatState, player, fx, callbacks) {
     const pc = player.getCenter();
 
-    // チェックポイント判定
-    for (const cp of this.checkpoints) {
-      cp.orb.rotation.y = timeSec * 2.5;
-      cp.orb.position.y = cp.y + 2.4 + Math.sin(timeSec * 3.5) * 0.15;
-      if (!cp.activated && Math.abs(pc.x - cp.x) < 1.3 && Math.abs(pc.y - (cp.y + 1.0)) < 2.2) {
-        cp.activated = true;
-        cp.mat.color.setHex(0x4ade80);
-        cp.mat.emissive.setHex(0x22c55e);
-        cp.mat.emissiveIntensity = 0.95;
-        audio.checkpoint();
-        fx.spawnWaveRing(cp.x, cp.y + 1.5, 0x4ade80, 0.4, 2.8, 0.4);
-        fx.showToast("CHECKPOINT SAVED", "#4ade80");
-        callbacks.onCheckpoint(cp.x, cp.y + 0.1);
-      }
-    }
-
     for (const item of this.items) {
       if (item.type === "jumpPad") {
         if (item.cooldown > 0) item.cooldown = Math.max(0, item.cooldown - dt);
-        item.arrow.position.y = 0.55 + beatState.beatPulse * 0.25;
+        item.arrow.position.y = 0.55 + beatState.beatPulse * 0.2;
         if (item.cooldown <= 0 && aabb(player, item)) {
           item.cooldown = 0.22;
           player.swinging = false;
           player.anchor = null;
           player.vy = item.powerY;
-          if (item.powerX !== 0) player.vx = Math.sign(item.powerX) * Math.max(Math.abs(player.vx), Math.abs(item.powerX) * 2.5);
+          if (item.powerX !== 0) {
+            player.vx = Math.sign(item.powerX) * Math.max(Math.abs(player.vx), Math.abs(item.powerX) * 2.4);
+          }
           player.onGround = false;
           player.jumpsLeft = CONFIG.PLAYER.MAX_JUMPS;
           player.scaleX = 0.72;
-          player.scaleY = 1.38;
+          player.scaleY = 1.35;
           audio.jumpPad();
-          fx.spawnWaveRing(item.cx, item.cy, 0x4ade80, 0.5, 2.6, 0.32);
-          fx.burst(item.cx, item.cy, 0, 0x4ade80, 10, 8.0, 0.14);
+          fx.spawnWaveRing(item.cx, item.cy, 0x4ade80, 0.5, 2.4, 0.3);
         }
       } else if (item.type === "boostRing") {
         if (item.cooldown > 0) item.cooldown = Math.max(0, item.cooldown - dt);
-        item.mesh.rotation.z = timeSec * 2.4;
-        item.mesh.scale.setScalar(1 + beatState.beatPulse * 0.14);
+        item.mesh.rotation.z = timeSec * 2.2;
         const d = Math.hypot(pc.x - item.cx, pc.y - item.cy);
         if (item.cooldown <= 0 && d < CONFIG.GIMMICK.BOOST_RADIUS) {
           item.cooldown = 0.45;
@@ -307,11 +257,7 @@ export class GimmickManager {
           player.jumpsLeft = CONFIG.PLAYER.MAX_JUMPS;
           player.releaseGraceTimer = CONFIG.GIMMICK.BOOST_POWER_GRACE;
           audio.boostRing();
-          fx.addFovKick(CONFIG.GIMMICK.BOOST_FOV_ADD);
-          fx.addSlowmo(0.45, 0.08);
-          fx.spawnWaveRing(item.cx, item.cy, 0xfacc15, 0.8, 3.8, 0.38);
-          fx.burst(item.cx, item.cy, 0, 0xfacc15, 16, 10.0, 0.16);
-          fx.showToast("⚡ BOOST RING! +150", "#facc15");
+          fx.spawnWaveRing(item.cx, item.cy, 0x22d3ee, 0.7, 3.2, 0.34);
           callbacks.onScore(CONFIG.SCORE.BOOST_RING);
         }
       } else if (item.type === "movingPlatform") {
@@ -325,13 +271,13 @@ export class GimmickManager {
       } else if (item.type === "crumblePlatform") {
         if (item.state === "shaking") {
           item.timer -= dt;
-          item.mesh.position.x = item.x + item.w * 0.5 + (Math.random() - 0.5) * 0.14;
+          item.mesh.position.x = item.x + item.w * 0.5 + (Math.random() - 0.5) * 0.12;
           item.mat.color.setHex(0xf43f5e);
           if (item.timer <= 0) {
             item.state = "gone";
             item.timer = CONFIG.GIMMICK.CRUMBLE_RESPAWN;
             item.mesh.visible = false;
-            fx.burst(item.x + item.w * 0.5, item.y + item.h * 0.5, 0, 0xf59e0b, 10, 6.5, 0.15);
+            fx.burst(item.x + item.w * 0.5, item.y + item.h * 0.5, 0, 0xf59e0b, 8, 6.0, 0.14);
           }
         } else if (item.state === "gone") {
           item.timer -= dt;
@@ -343,20 +289,19 @@ export class GimmickManager {
           }
         }
       } else if (item.type === "pulseLaser") {
-        // ビート4拍周期に完全同期：拍0-1 OFF / 拍2 細い予兆点滅 / 拍3 本発射ON
         const b = beatState.barBeat;
         if (b === 3) {
           item.active = true;
           item.beam.visible = true;
-          item.beam.scale.set(1.1 + beatState.beatPulse * 0.4, 1, 1.1);
+          item.beam.scale.set(1.05, 1, 1.05);
           item.beamMat.color.setHex(0xff2a55);
-          item.beamMat.opacity = 0.92;
+          item.beamMat.opacity = 0.9;
           if (!player.isInvulnerable() && aabb(player, item)) {
             player.takeDamage(-player.facing, fx, callbacks.onPlayerDamaged);
           }
         } else if (b === 2) {
           item.active = false;
-          item.beam.visible = Math.floor(beatState.beatPhase * 8) % 2 === 0;
+          item.beam.visible = Math.floor(beatState.beatPhase * 6) % 2 === 0;
           item.beam.scale.set(0.28, 1, 0.28);
           item.beamMat.color.setHex(0xfacc15);
           item.beamMat.opacity = 0.65;

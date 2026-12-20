@@ -26,8 +26,8 @@ function makeTutorialTexture(title, sub, done) {
   g.fillText(done ? "✓ " + title + " OK!" : title, 192, 54);
 
   g.fillStyle = "#e2e8f0";
-  g.font = "bold 22px Segoe UI, Hiragino Kaku Gothic ProN, sans-serif";
-  g.fillText(sub, 192, 94);
+  g.font = "bold 19px Segoe UI, Hiragino Kaku Gothic ProN, sans-serif";
+  g.fillText(sub, 192, 92);
 
   const tex = new THREE.CanvasTexture(c);
   tex.needsUpdate = true;

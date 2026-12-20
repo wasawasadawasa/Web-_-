@@ -1,4 +1,4 @@
-// src/main.js：ライブ背景タイトル・4ステージ進行＆選択・ビート同期・動的FOVカメラ・ランク評価・メインループ
+// src/main.js：ロープ中心・向き固定射撃・チェックポイントなし・固定カメラ・最小限HUDのメインループ
 
 import * as THREE from "three";
 import { CONFIG } from "./config.js";
@@ -12,24 +12,18 @@ import { BulletManager } from "./bullet.js";
 import { BossCore } from "./boss.js";
 import { FXManager } from "./fx.js";
 
-// DOM 参照
+// DOM 参照（最小限に整理）
 const mountEl = document.getElementById("canvas-mount");
-const stagePillEl = document.getElementById("stage-pill");
 const hpBarEl = document.getElementById("hp-bar");
-const dashPillEl = document.getElementById("dash-pill");
-const powerBadgeEl = document.getElementById("power-badge");
 const progressWrapEl = document.getElementById("progress-wrap");
 const stageNameHudEl = document.getElementById("stage-name-hud");
 const progressTextEl = document.getElementById("progress-text");
-const bpmTextEl = document.getElementById("bpm-text");
 const progressFillEl = document.getElementById("progress-fill");
 const progressDotEl = document.getElementById("progress-dot");
 const bossBarWrapEl = document.getElementById("boss-bar-wrap");
 const bossPhaseTextEl = document.getElementById("boss-phase-text");
 const bossHpFillEl = document.getElementById("boss-hp-fill");
 const scoreTextEl = document.getElementById("score-text");
-const comboTextEl = document.getElementById("combo-text");
-const volSlider = document.getElementById("vol-slider");
 const muteBtn = document.getElementById("mute-btn");
 const toastLayerEl = document.getElementById("toast-layer");
 const storyBannerEl = document.getElementById("story-banner");
@@ -55,33 +49,23 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 mountEl.appendChild(renderer.domElement);
 
-// ライティング（ビート＆ボスフェーズに連動）
 const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x0f172a, 0.95);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
 dirLight.position.set(12, 18, 12);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.width = 1024;
 dirLight.shadow.mapSize.height = 1024;
 dirLight.shadow.camera.near = 2;
 dirLight.shadow.camera.far = 50;
-dirLight.shadow.camera.left = -18;
-dirLight.shadow.camera.right = 18;
+dirLight.shadow.camera.left = -20;
+dirLight.shadow.camera.right = 20;
 dirLight.shadow.camera.top = 18;
 dirLight.shadow.camera.bottom = -8;
 dirLight.shadow.bias = -0.0006;
 scene.add(dirLight);
 scene.add(dirLight.target);
-
-// Z=0 照準リング
-const aimGroup = new THREE.Group();
-const aimMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
-aimGroup.add(
-  new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 8, 24), aimMat),
-  new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), aimMat)
-);
-scene.add(aimGroup);
 
 // モジュールインスタンス
 const stage = new Stage(scene);
@@ -92,8 +76,8 @@ const player = new Player(scene);
 const enemies = new EnemyManager(scene);
 const boss = new BossCore(scene);
 
-// 状態変数
-let gameState = "title"; // "title" | "play" | "pause" | "clear" | "gameover"
+// ゲーム状態
+let gameState = "title";
 let currentStageIdx = 0;
 let score = 0;
 let combo = 0;
@@ -104,17 +88,15 @@ let hitsTaken = 0;
 let globalTime = 0;
 let storyTimer = 0;
 
-let activeCheckpoint = { x: 2.5, y: 1.0 };
 let camX = 8;
-let camY = 6;
-let currentFov = CONFIG.CAMERA.BASE_FOV;
+let camY = 7;
 
-// 入力
+// 入力（マウス座標はロープ支点のロックオン選択のみに使用。射撃は向き固定）
 const input = { left: false, right: false, up: false, down: false, swingHold: false, fireHold: false };
-const mouseNdc = new THREE.Vector2(0.2, 0);
+const mouseNdc = new THREE.Vector2(0.2, 0.2);
 const raycaster = new THREE.Raycaster();
 const planeZ0 = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-const aimWorld = new THREE.Vector3(6, 4, 0);
+const cursorWorld = new THREE.Vector3(8, 8, 0);
 
 function resize() {
   const w = mountEl.clientWidth || 960;
@@ -129,22 +111,21 @@ if (typeof ResizeObserver !== "undefined") {
 }
 resize();
 
-function updateAimWorld() {
+function updateCursorWorld() {
   raycaster.setFromCamera(mouseNdc, camera);
-  raycaster.ray.intersectPlane(planeZ0, aimWorld);
+  raycaster.ray.intersectPlane(planeZ0, cursorWorld);
 }
 
 function showStoryBanner(text) {
   storyBannerEl.textContent = text;
   storyBannerEl.classList.add("show");
-  storyTimer = 3.2;
+  storyTimer = 2.6;
 }
 
-function loadStage(stageIdx, keepCheckpoint = false) {
+function loadStage(stageIdx) {
   currentStageIdx = Math.max(0, Math.min(LEVELS.length - 1, stageIdx));
   const level = LEVELS[currentStageIdx];
 
-  // CSSアクセントカラーをステージテーマと同期
   document.documentElement.style.setProperty("--accent", "#" + level.theme.accent.toString(16).padStart(6, "0"));
   hemiLight.color.setHex(level.theme.lightColor);
 
@@ -156,7 +137,6 @@ function loadStage(stageIdx, keepCheckpoint = false) {
 
   if (level.isBoss && level.bossPos) {
     boss.spawn(level.bossPos);
-    // ボスHPバーのリセット遅延をゼロにする
     bossHpFillEl.style.transition = "none";
     bossHpFillEl.style.width = "100%";
     void bossHpFillEl.offsetWidth;
@@ -165,27 +145,19 @@ function loadStage(stageIdx, keepCheckpoint = false) {
     boss.clear();
   }
 
-  if (!keepCheckpoint) {
-    activeCheckpoint = { x: level.start.x, y: level.start.y };
-    score = 0;
-    playTime = 0;
-    kills = 0;
-    hitsTaken = 0;
-  }
-
+  score = 0;
+  playTime = 0;
+  kills = 0;
+  hitsTaken = 0;
   combo = 0;
   comboTimer = 0;
   input.left = input.right = input.up = input.down = input.swingHold = input.fireHold = false;
-  player.reset(activeCheckpoint.x, activeCheckpoint.y, true);
+  player.reset(level.start.x, level.start.y, true);
 
   camX = Math.max(8, player.x);
   camY = stage.worldH * 0.5;
-  currentFov = CONFIG.CAMERA.BASE_FOV;
 
-  // UI更新
-  stagePillEl.textContent = level.code;
   stageNameHudEl.textContent = level.name;
-  bpmTextEl.textContent = level.bpm + " BPM";
   progressWrapEl.classList.toggle("hidden", !!level.isBoss);
   bossBarWrapEl.classList.toggle("hidden", !level.isBoss);
 
@@ -197,23 +169,22 @@ function loadStage(stageIdx, keepCheckpoint = false) {
   updateHUD();
 }
 
-function startMission(stageIdx = currentStageIdx, fromCheckpoint = false) {
+function startMission(stageIdx = currentStageIdx) {
   audio.unlock();
-  loadStage(stageIdx, fromCheckpoint);
+  audio.setPauseDucking(false);
+  loadStage(stageIdx);
   audio.startMusic(LEVELS[currentStageIdx].trackIndex);
   gameState = "play";
   updateModal();
-  if (!fromCheckpoint) {
-    showStoryBanner(LEVELS[currentStageIdx].story);
-  }
+  showStoryBanner(LEVELS[currentStageIdx].story);
 }
 
 function computeRank() {
   const level = LEVELS[currentStageIdx];
   let pts = 100;
   pts -= hitsTaken * 18;
-  if (playTime > level.parTime) pts -= Math.min(35, (playTime - level.parTime) * 1.2);
-  pts += Math.min(20, kills * 2);
+  if (playTime > level.parTime) pts -= Math.min(35, (playTime - level.parTime) * 1.1);
+  pts += Math.min(20, kills * 3);
   if (pts >= 88) return { rank: "S", grad: "linear-gradient(135deg, #fde047, #f59e0b)" };
   if (pts >= 68) return { rank: "A", grad: "linear-gradient(135deg, #38bdf8, #2563eb)" };
   if (pts >= 45) return { rank: "B", grad: "linear-gradient(135deg, #4ade80, #16a34a)" };
@@ -230,9 +201,9 @@ function updateModal() {
   modalBackdrop.classList.add("visible");
 
   if (gameState === "title") {
-    modalBadge.textContent = "SYNTH-SYNC 2.5D CYBER ACTION";
+    modalBadge.textContent = "2.5D ROPE SWING ACTION";
     modalTitle.textContent = "NEON WIRE // CORE-0";
-    modalStory.textContent = "コアを奪われたネオン都市。最上層のメインフレーム「CORE-0」まで駆け上がれ。";
+    modalStory.textContent = "支点にロープを繋いで振り子で飛び、最上層のメインフレーム「CORE-0」を目指せ。";
     stageSelectEl.classList.remove("hidden");
     resultBoxEl.classList.add("hidden");
     modalPrimaryBtn.textContent = `START ${level.code} (Enter)`;
@@ -240,38 +211,38 @@ function updateModal() {
   } else if (gameState === "pause") {
     modalBadge.textContent = "PAUSED";
     modalTitle.textContent = level.name;
-    modalStory.textContent = "P で再開 ／ R でチェックポイント復帰 ／ 下ボタンでステージ選択へ戻れます。";
+    modalStory.textContent = "P で再開 ／ R で最初からやり直し";
     stageSelectEl.classList.add("hidden");
     resultBoxEl.classList.add("hidden");
     modalPrimaryBtn.textContent = "RESUME (P)";
-    modalSecondaryBtn.textContent = "TITLE / STAGE SELECT";
+    modalSecondaryBtn.textContent = "STAGE SELECT";
     modalSecondaryBtn.classList.remove("hidden");
   } else if (gameState === "clear") {
     const { rank, grad } = computeRank();
     const hasNext = currentStageIdx < LEVELS.length - 1;
-    modalBadge.textContent = hasNext ? `${level.code} CLEAR!!` : "ALL STAGES COMPLETE!!";
-    modalTitle.textContent = hasNext ? `${level.name} 突破！` : "🏆 CORE-0 撃破！都市解放！";
+    modalBadge.textContent = hasNext ? `${level.code} CLEAR` : "ALL CLEAR";
+    modalTitle.textContent = hasNext ? `${level.name} 突破！` : "CORE-0 撃破！";
     modalStory.textContent = hasNext
-      ? `次のエリア「${LEVELS[currentStageIdx + 1].name}」へのゲートが開かれた。`
-      : "ネオン都市のコアは奪還された。全ステージ S ランクを目指そう！";
+      ? `次のステージ「${LEVELS[currentStageIdx + 1].name}」へ進もう。`
+      : "全ステージ制覇！";
     stageSelectEl.classList.add("hidden");
     resultBoxEl.classList.remove("hidden");
     rankBadgeEl.textContent = rank;
     rankBadgeEl.style.background = grad;
     resultMetricsEl.innerHTML =
       `SCORE : <b>${score.toLocaleString()}</b><br>` +
-      `TIME  : <b>${playTime.toFixed(1)}s</b> (目安 ${level.parTime}s)<br>` +
-      `KILLS : <b>${kills}</b>  /  DAMAGE : <b>${hitsTaken}</b>`;
+      `TIME  : <b>${playTime.toFixed(1)}s</b><br>` +
+      `DAMAGE: <b>${hitsTaken}</b>`;
     modalPrimaryBtn.textContent = hasNext ? `NEXT: ${LEVELS[currentStageIdx + 1].code} (Enter)` : "PLAY AGAIN (Enter)";
     modalSecondaryBtn.textContent = "STAGE SELECT";
     modalSecondaryBtn.classList.remove("hidden");
   } else if (gameState === "gameover") {
-    modalBadge.textContent = "SIGNAL LOST";
-    modalTitle.textContent = "SYSTEM CRITICAL";
-    modalStory.textContent = "チェックポイントから瞬時に再挑戦できます（R キーで即リトライ）。";
+    modalBadge.textContent = "GAME OVER";
+    modalTitle.textContent = "RETRY";
+    modalStory.textContent = "R または Enter でステージ先頭からすぐに再挑戦できます。";
     stageSelectEl.classList.add("hidden");
     resultBoxEl.classList.add("hidden");
-    modalPrimaryBtn.textContent = "RETRY FROM CHECKPOINT (Enter / R)";
+    modalPrimaryBtn.textContent = "RETRY (Enter / R)";
     modalSecondaryBtn.textContent = "STAGE SELECT";
     modalSecondaryBtn.classList.remove("hidden");
   }
@@ -283,15 +254,6 @@ function updateHUD() {
     hearts += `<span class="${i < player.hp ? "heart-on" : "heart-off"}">♥</span>`;
   }
   hpBarEl.innerHTML = hearts;
-
-  const dashReady = player.dashCooldown <= 0;
-  dashPillEl.textContent = dashReady ? "⚡ DASH" : `DASH ${player.dashCooldown.toFixed(1)}`;
-  dashPillEl.className = "hud-pill " + (dashReady ? "dash-ready" : "dash-cd");
-
-  const powered = player.isPowerShotReady();
-  const spdStr = player.getSpeed().toFixed(1);
-  powerBadgeEl.textContent = powered ? `⚡ POWER · ${spdStr}u/s` : `NORMAL · ${spdStr}u/s`;
-  powerBadgeEl.className = "hud-pill " + (powered ? "power-charged" : "power-normal");
 
   if (boss.active) {
     const hpPct = Math.max(0, (boss.hp / boss.maxHp) * 100);
@@ -307,38 +269,32 @@ function updateHUD() {
   }
 
   scoreTextEl.textContent = `SCORE ${score.toLocaleString()}`;
-  if (combo >= 2) {
-    comboTextEl.textContent = `COMBO x${combo}`;
-    comboTextEl.className = "combo-hot";
-  } else {
-    comboTextEl.textContent = `TIME ${playTime.toFixed(1)}s`;
-    comboTextEl.className = "";
-  }
 }
 
 function syncAudioUI() {
   const m = audio.isMuted();
   muteBtn.textContent = m ? "🔇 OFF" : "🔊 ON";
   muteBtn.classList.toggle("muted", m);
-  volSlider.value = String(Math.round(audio.getVolume() * 100));
 }
 
+// 射撃仕様：マウス追従を完全撤廃し、キャラクターが現在向いている左右方向（facing）へ水平発射
 function firePlayerShot() {
   if (player.fireCooldown > 0) return;
   const c = player.getCenter();
-  const ang = Math.atan2(aimWorld.y - c.y, aimWorld.x - c.x);
+  const dir = player.facing >= 0 ? 1 : -1;
+  const ang = dir > 0 ? 0 : Math.PI;
   const powered = player.isPowerShotReady();
 
-  bullets.spawnPlayerBullet(c.x + Math.cos(ang) * 0.5, c.y + Math.sin(ang) * 0.5, ang, powered);
+  bullets.spawnPlayerBullet(c.x + dir * 0.55, c.y, ang, powered);
   player.fireCooldown = powered ? CONFIG.BULLET.POWER_COOLDOWN : CONFIG.BULLET.FIRE_COOLDOWN;
-  player.scaleX = 1.18;
-  player.scaleY = 0.86;
+  player.scaleX = 1.16;
+  player.scaleY = 0.88;
 
   stage.completeTutorial("shoot", fx, callbacks.onScore, audio);
 
   if (powered) {
     audio.shootPower();
-    fx.burst(c.x, c.y, 0, 0xfacc15, 8, 6.5, 0.13);
+    fx.burst(c.x + dir * 0.4, c.y, 0, 0xfacc15, 6, 5.5, 0.12);
   } else {
     audio.shootNormal();
   }
@@ -361,12 +317,10 @@ const callbacks = {
     combo = 0;
     comboTimer = 0;
   },
-  onCheckpoint(x, y) {
-    activeCheckpoint = { x, y };
-  },
   onAction(actionName) {
     stage.completeTutorial(actionName, fx, callbacks.onScore, audio);
   },
+  // チェックポイント削除：ハザード／落下時は -1 HP してステージ先頭へ戻す（HP 0 でゲームオーバー）
   onHazardHit() {
     if (gameState !== "play") return;
     hitsTaken += 1;
@@ -376,10 +330,9 @@ const callbacks = {
     audio.damage();
     fx.addShake(CONFIG.CAMERA.SHAKE_DAMAGE_MAG, CONFIG.CAMERA.SHAKE_DAMAGE_DUR);
     if (player.hp > 0) {
-      player.reset(activeCheckpoint.x, activeCheckpoint.y, false);
+      const start = LEVELS[currentStageIdx].start;
+      player.reset(start.x, start.y, false);
       player.hitTimer = CONFIG.PLAYER.HIT_INVULN_TIME;
-      fx.spawnWaveRing(player.x + 0.35, player.y + 0.45, 0x22d3ee, 0.3, 2.0, 0.3);
-      fx.showToast("RECOVERED AT CHECKPOINT (-1 HP)", "#fb7185");
     }
   },
   onBossDefeated() {
@@ -391,7 +344,7 @@ const callbacks = {
   }
 };
 
-// ===== イベント登録（起動時1回のみ） =====
+// ===== イベント登録 =====
 muteBtn.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   e.stopPropagation();
@@ -404,18 +357,9 @@ muteBtn.addEventListener("click", (e) => {
   e.stopPropagation();
 });
 
-volSlider.addEventListener("pointerdown", (e) => e.stopPropagation());
-volSlider.addEventListener("input", (e) => {
-  e.stopPropagation();
-  audio.unlock();
-  audio.setVolume(Number(volSlider.value) / 100);
-  syncAudioUI();
-});
-
 stageButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
-    const idx = Number(btn.dataset.stage);
-    loadStage(idx, false);
+    loadStage(Number(btn.dataset.stage));
     updateModal();
     btn.blur();
   });
@@ -428,19 +372,18 @@ modalPrimaryBtn.addEventListener("click", () => {
     updateModal();
   } else if (gameState === "clear") {
     const nextIdx = currentStageIdx < LEVELS.length - 1 ? currentStageIdx + 1 : 0;
-    startMission(nextIdx, false);
-  } else if (gameState === "gameover") {
-    startMission(currentStageIdx, !LEVELS[currentStageIdx].isBoss);
+    startMission(nextIdx);
   } else {
-    startMission(currentStageIdx, false);
+    startMission(currentStageIdx);
   }
   modalPrimaryBtn.blur();
 });
 
 modalSecondaryBtn.addEventListener("click", () => {
   audio.stopMusic();
+  audio.setPauseDucking(false);
   gameState = "title";
-  loadStage(currentStageIdx, false);
+  loadStage(currentStageIdx);
   updateModal();
   modalSecondaryBtn.blur();
 });
@@ -450,7 +393,7 @@ renderer.domElement.addEventListener("pointermove", (e) => {
   if (rect.width <= 0 || rect.height <= 0) return;
   mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
   mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-  updateAimWorld();
+  updateCursorWorld();
 });
 
 renderer.domElement.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -460,14 +403,14 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
   const rect = renderer.domElement.getBoundingClientRect();
   mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
   mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-  updateAimWorld();
+  updateCursorWorld();
 
   if (gameState !== "play") return;
   if (e.button === 0) {
     input.swingHold = true;
     player.queueSwingClick();
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    player.tryAttachSwing(stage.anchors, aimWorld, moveDir, fx, callbacks.onAction);
+    player.tryAttachSwing(stage.anchors, cursorWorld, moveDir, fx, callbacks.onAction);
   } else if (e.button === 2) {
     input.fireHold = true;
     firePlayerShot();
@@ -496,17 +439,13 @@ window.addEventListener("keydown", (e) => {
   }
 
   if (e.code === "Enter" && !e.repeat) {
-    if (gameState === "title") {
-      startMission(currentStageIdx, false);
-      return;
-    }
-    if (gameState === "gameover") {
-      startMission(currentStageIdx, true);
+    if (gameState === "title" || gameState === "gameover") {
+      startMission(currentStageIdx);
       return;
     }
     if (gameState === "clear") {
       const nextIdx = currentStageIdx < LEVELS.length - 1 ? currentStageIdx + 1 : 0;
-      startMission(nextIdx, false);
+      startMission(nextIdx);
       return;
     }
   }
@@ -525,10 +464,7 @@ window.addEventListener("keydown", (e) => {
   }
 
   if (e.code === "KeyR" && !e.repeat && gameState !== "title") {
-    // ボス戦または Shift+R はフルリセット、通常ステージの R はチェックポイント即復帰
-    const fromCp = !e.shiftKey && !LEVELS[currentStageIdx].isBoss;
-    audio.setPauseDucking(false);
-    startMission(currentStageIdx, fromCp);
+    startMission(currentStageIdx);
     return;
   }
 
@@ -543,7 +479,7 @@ window.addEventListener("keydown", (e) => {
       player.queueJump();
     }
     if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyE") {
-      player.tryDash(input, aimWorld, fx, callbacks.onAction);
+      player.tryDash(input, fx, callbacks.onAction);
     }
     if (e.code === "KeyF" || e.code === "KeyJ") {
       firePlayerShot();
@@ -560,14 +496,13 @@ window.addEventListener("keyup", (e) => {
 });
 
 function updateCamera(dt) {
-  // 酔い防止：FOV・Y軸・ロールは完全固定。横スクロールのX軸追従のみ滑らかに実施
-  currentFov = CONFIG.CAMERA.BASE_FOV;
-  if (camera.fov !== currentFov) {
-    camera.fov = currentFov;
+  // 酔い防止を維持：FOV・Y軸・ロール完全固定、X軸の滑らかな追従のみ
+  if (camera.fov !== CONFIG.CAMERA.BASE_FOV) {
+    camera.fov = CONFIG.CAMERA.BASE_FOV;
     camera.updateProjectionMatrix();
   }
 
-  const halfH = Math.tan((currentFov * Math.PI) / 360) * CONFIG.CAMERA.Z_DIST;
+  const halfH = Math.tan((CONFIG.CAMERA.BASE_FOV * Math.PI) / 360) * CONFIG.CAMERA.Z_DIST;
   const halfW = halfH * camera.aspect;
   const minX = Math.min(stage.worldW * 0.5, Math.max(7.0, halfW - 0.5));
   const maxX = Math.max(minX, stage.worldW - minX);
@@ -575,7 +510,6 @@ function updateCamera(dt) {
   camY = stage.worldH * 0.5;
 
   if (gameState === "title") {
-    // タイトル画面のカメラ自動パンは停止（開始位置で固定）
     camX = minX;
   } else {
     const level = LEVELS[currentStageIdx];
@@ -589,7 +523,6 @@ function updateCamera(dt) {
   camera.position.set(camX + shake.x, camY + shake.y, CONFIG.CAMERA.Z_DIST);
   camera.lookAt(camX + shake.x, camY + shake.y, 0);
 
-  // ライトは固定輝度・固定色温度（画面フラッシュやチラつきをオフ）
   dirLight.position.set(camX + 8, camY + 14, 12);
   dirLight.target.position.set(camX, camY - 2, 0);
   dirLight.intensity = 1.3;
@@ -610,8 +543,7 @@ function update(realDt) {
     stage.updateVisuals(globalTime, beatState, null, null, null);
     player.lockedAnchor = null;
     player.syncMesh(globalTime);
-    aimGroup.visible = false;
-    updateCamera(realDt, beatState);
+    updateCamera(realDt);
     return;
   }
 
@@ -620,7 +552,7 @@ function update(realDt) {
 
   if (dt <= 0) {
     fx.update(realDt);
-    updateCamera(realDt, beatState);
+    updateCamera(realDt);
     return;
   }
 
@@ -630,11 +562,11 @@ function update(realDt) {
     if (comboTimer <= 0) combo = 0;
   }
 
-  updateAimWorld();
+  updateCursorWorld();
   if (input.fireHold) firePlayerShot();
 
   gimmicks.update(dt, globalTime, beatState, player, fx, callbacks);
-  player.update(dt, input, stage, gimmicks, aimWorld, fx, callbacks);
+  player.update(dt, input, stage, gimmicks, cursorWorld, fx, callbacks);
   bullets.update(dt, stage, player, fx, callbacks);
   enemies.update(dt, player, stage, bullets, fx, callbacks);
   if (boss.active) {
@@ -642,8 +574,8 @@ function update(realDt) {
   }
   fx.update(realDt);
 
-  updateCamera(realDt, beatState);
-  updateAimWorld();
+  updateCamera(realDt);
+  updateCursorWorld();
 
   // 通常ステージのゴール到達判定
   if (!boss.active && stage.goalRect) {
@@ -666,7 +598,6 @@ function update(realDt) {
     }
   }
 
-  // ゲームオーバー判定
   if (player.hp <= 0) {
     gameState = "gameover";
     player.swinging = false;
@@ -677,23 +608,14 @@ function update(realDt) {
     return;
   }
 
-  // ビジュアル同期
-  stage.updateVisuals(globalTime, beatState, player.lockedAnchor, player.anchor, aimWorld);
+  // ビジュアル同期（マウスから支点への線も省き、ロックオン二重リングのみですっきり表示）
+  stage.updateVisuals(globalTime, beatState, player.lockedAnchor, player.anchor, null);
   player.syncMesh(globalTime);
-
-  aimGroup.visible = true;
-  aimGroup.position.set(aimWorld.x, aimWorld.y, 0.18);
-  aimGroup.rotation.z = globalTime * 3.2;
-  const powered = player.isPowerShotReady();
-  aimMat.color.setHex(powered ? 0xfde047 : 0x22d3ee);
-  aimGroup.scale.setScalar(powered ? 1.28 : 1.0);
-
   updateHUD();
 }
 
-// 起動初期化
 syncAudioUI();
-loadStage(0, false);
+loadStage(0);
 updateModal();
 
 let lastNow = performance.now();

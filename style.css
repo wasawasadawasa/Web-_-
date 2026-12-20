@@ -69,7 +69,7 @@ html, body {
   height: 100% !important;
 }
 
-/* HUD Top */
+/* HUD Top（情報量を絞って余白と視界を広く保つ） */
 #hud-top {
   position: absolute;
   top: 10px;
@@ -78,8 +78,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 7px 170px 7px 12px;
+  gap: 12px;
+  padding: 7px 96px 7px 14px;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 12px;

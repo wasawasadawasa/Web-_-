@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NEON WIRE // CORE-0 — 2.5D 高速ワイヤーアクション</title>
+  <title>NEON WIRE // CORE-0 — 2.5D ロープアクション</title>
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     {
@@ -18,22 +18,17 @@
     <div id="viewport-wrap">
       <div id="canvas-mount"></div>
 
-      <!-- 上部 HUD バー -->
+      <!-- 最小限の上部 HUD（HP / 進行度またはボスHP / SCORE） -->
       <header id="hud-top">
         <div class="hud-left">
-          <div id="stage-pill" class="hud-pill stage-pill">STAGE 1</div>
           <div id="hp-bar" class="hud-pill" aria-label="HP"></div>
-          <div id="dash-pill" class="hud-pill dash-ready">DASH</div>
-          <div id="power-badge" class="hud-pill power-normal">NORMAL</div>
         </div>
 
         <div class="hud-center">
-          <!-- 通常ステージ用：進行度バー -->
           <div id="progress-wrap">
             <div class="progress-labels">
               <span id="stage-name-hud">NEON DISTRICT</span>
               <span id="progress-text">0%</span>
-              <span id="bpm-text">128 BPM</span>
             </div>
             <div class="progress-track">
               <div id="progress-fill"></div>
@@ -41,10 +36,9 @@
             </div>
           </div>
 
-          <!-- ボス戦用：MAINFRAME CORE-0 専用HPバー -->
           <div id="boss-bar-wrap" class="hidden">
             <div class="boss-labels">
-              <span>MAINFRAME CORE-0</span>
+              <span>CORE-0</span>
               <span id="boss-phase-text">PHASE 1</span>
             </div>
             <div class="boss-track">
@@ -54,56 +48,49 @@
         </div>
 
         <div class="hud-right">
-          <div class="score-block">
-            <span id="score-text">SCORE 0</span>
-            <span id="combo-text">TIME 0.0s</span>
-          </div>
+          <span id="score-text">SCORE 0</span>
         </div>
       </header>
 
-      <!-- 独立配置のオーディオコントロール（z-index高・HUD貫通なし） -->
+      <!-- 独立配置のミュートボタン -->
       <div id="audio-controls">
-        <input id="vol-slider" type="range" min="0" max="100" value="70" title="音量調整" aria-label="音量調整">
         <button id="mute-btn" type="button" title="ミュート切替 (M)">🔊 ON</button>
       </div>
 
-      <!-- トースト＆ミニマルストーリーバナー -->
       <div id="toast-layer" aria-hidden="true"></div>
       <div id="story-banner" aria-hidden="true"></div>
 
-      <!-- 下部操作ヒント -->
+      <!-- 最小限の1行操作ヒント -->
       <footer id="hud-bottom">
-        <span>移動 <b>A/D・←/→</b></span>
-        <span>2段ジャンプ <b>Space/W</b></span>
-        <span>ワイヤー <b>左クリック長押し</b></span>
-        <span>空中ダッシュ <b>Shift/E</b></span>
-        <span>射撃 <b>右クリック/F/J</b></span>
-        <span><b>P</b> ポーズ · <b>R</b> CP復帰 · <b>M</b> 音</span>
+        <span>移動 <b>A/D</b></span>
+        <span>ジャンプ <b>Space/W</b></span>
+        <span>ロープ <b>左クリック長押し</b></span>
+        <span>ダッシュ <b>Shift/E</b></span>
+        <span>向いている方向へ射撃 <b>右クリック/F</b></span>
+        <span><b>R</b> リトライ · <b>P</b> ポーズ</span>
       </footer>
 
       <!-- タイトル / ポーズ / リザルト モーダル -->
       <div id="modal-backdrop" class="visible">
         <div id="modal-card">
-          <div id="modal-badge">SYNTH-SYNC 2.5D CYBER ACTION</div>
+          <div id="modal-badge">2.5D ROPE SWING ACTION</div>
           <h1 id="modal-title">NEON WIRE // CORE-0</h1>
-          <p id="modal-story">コアを奪われたネオン都市。最上層のメインフレーム「CORE-0」まで駆け上がれ。</p>
+          <p id="modal-story">支点にロープを繋いで振り子で飛び、最上層のメインフレーム「CORE-0」を目指せ。</p>
 
-          <!-- ステージセレクト（タイトル＆クリア時表示） -->
           <div id="stage-select" class="stage-select">
-            <button class="stage-btn active" data-stage="0" type="button"><b>01</b><span>NEON DISTRICT</span><small>128 BPM</small></button>
-            <button class="stage-btn" data-stage="1" type="button"><b>02</b><span>VERTICAL SPIRE</span><small>138 BPM</small></button>
-            <button class="stage-btn" data-stage="2" type="button"><b>03</b><span>CORE APPROACH</span><small>145 BPM</small></button>
-            <button class="stage-btn boss-btn" data-stage="3" type="button"><b>BOSS</b><span>CORE-0</span><small>152 BPM</small></button>
+            <button class="stage-btn active" data-stage="0" type="button"><b>01</b><span>NEON DISTRICT</span></button>
+            <button class="stage-btn" data-stage="1" type="button"><b>02</b><span>VERTICAL SPIRE</span></button>
+            <button class="stage-btn" data-stage="2" type="button"><b>03</b><span>CORE APPROACH</span></button>
+            <button class="stage-btn boss-btn" data-stage="3" type="button"><b>BOSS</b><span>CORE-0</span></button>
           </div>
 
-          <!-- リザルト詳細（ランク評価 S/A/B/C） -->
           <div id="result-box" class="hidden">
             <div id="rank-badge">S</div>
             <div id="result-metrics"></div>
           </div>
 
           <div class="modal-actions">
-            <button id="modal-primary-btn" type="button">START MISSION (Enter)</button>
+            <button id="modal-primary-btn" type="button">START (Enter)</button>
             <button id="modal-secondary-btn" class="secondary hidden" type="button">STAGE SELECT</button>
           </div>
         </div>

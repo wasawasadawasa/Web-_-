@@ -146,7 +146,7 @@ export class EnemyManager {
     root.position.set(spec.x + w * 0.5, spec.y + h * 0.5, 0);
     this.group.add(root);
 
-    const baseHp = spec.type === "sniper" || spec.type === "shield" ? 3 : 2;
+    const baseHp = spec.type === "sniper" || spec.type === "shield" ? 2 : 2;
     return {
       type: spec.type,
       x: spec.x,
@@ -157,7 +157,7 @@ export class EnemyManager {
       facing: -1,
       vx: spec.type === "wave" ? -CONFIG.ENEMY.WAVE_SPEED : spec.type === "shield" ? -CONFIG.ENEMY.SHIELD_SPEED : spec.type === "patrol" ? -CONFIG.ENEMY.PATROL_SPEED : 0,
       vy: 0,
-      hp: baseHp + hpBonus,
+      hp: baseHp,
       shielded: spec.type === "shield",
       time: Math.random() * 6,
       // スナイパー用
@@ -196,9 +196,11 @@ export class EnemyManager {
     callbacks.onEnemyKill();
     audio.defeat(isChain || combo >= 2);
     fx.addShake(CONFIG.CAMERA.SHAKE_KILL_MAG, CONFIG.CAMERA.SHAKE_KILL_DUR);
-    fx.addHitstop(0.038);
-    fx.burst(enemy.x + enemy.w * 0.5, enemy.y + enemy.h * 0.5, 0, 0xfacc15, 14, 9.5, 0.16);
-    fx.showToast(isChain ? `CHAIN x${combo}!! +${pts}` : `BLAST!! +${pts}`, "#facc15");
+    fx.addHitstop(0.032);
+    fx.burst(enemy.x + enemy.w * 0.5, enemy.y + enemy.h * 0.5, 0, 0xfacc15, 12, 9.0, 0.15);
+    if (isChain && combo >= 2) {
+      fx.showToast(`CHAIN x${combo}!`, "#facc15");
+    }
   }
 
   update(dt, player, stage, bullets, fx, callbacks) {
@@ -350,13 +352,12 @@ export class EnemyManager {
         if (pb.life <= 0) continue;
         const hitBox = { x: e.x - pb.r, y: e.y - pb.r, w: e.w + pb.r * 2, h: e.h + pb.r * 2 };
         if (pb.x >= hitBox.x && pb.x <= hitBox.x + hitBox.w && pb.y >= hitBox.y && pb.y <= hitBox.y + hitBox.h) {
-          // シールド・ガード正面防御チェック（通常弾を弾く！背後 or 強化弾で突破！）
+          // シールド・ガード正面防御：通常弾は弾くが、強化弾・背後射撃・ダッシュ/スイング体当たりで撃破可能
           const fromFront = (pb.x - ecx) * e.facing > 0;
           if (e.shielded && fromFront && !pb.powered) {
             pb.life = 0;
             audio.shieldBounce();
-            fx.burst(pb.x, pb.y, 0, 0x7dd3fc, 8, 7.5, 0.12);
-            fx.showToast("SHIELD! 強化弾 or 背後から!", "#38bdf8");
+            fx.burst(pb.x, pb.y, 0, 0x7dd3fc, 6, 7.0, 0.12);
             continue;
           }
 
@@ -364,7 +365,6 @@ export class EnemyManager {
             if (e.shielded) {
               e.shielded = false;
               callbacks.onScore(CONFIG.SCORE.SHIELD_BREAK);
-              fx.showToast("SHIELD BREAK!! +220", "#facc15");
             }
             this.triggerSlip(e, Math.sign(pb.vx) || player.facing, fx, callbacks, false);
             if (pb.pierce > 0) pb.pierce -= 1;
@@ -375,7 +375,7 @@ export class EnemyManager {
             e.hp -= 1;
             e.hurtTimer = 0.12;
             audio.hit();
-            fx.burst(pb.x, pb.y, 0, 0x38bdf8, 6, 6.0, 0.12);
+            fx.burst(pb.x, pb.y, 0, 0x38bdf8, 5, 5.5, 0.12);
             if (e.hp <= 0) {
               e.alive = false;
               this.disposeEnemy(e);
@@ -385,8 +385,7 @@ export class EnemyManager {
               callbacks.onEnemyKill();
               audio.defeat(combo >= 2);
               fx.addShake(CONFIG.CAMERA.SHAKE_KILL_MAG, CONFIG.CAMERA.SHAKE_KILL_DUR);
-              fx.burst(ecx, ecy, 0, e.mat.color.getHex(), 12, 8.0, 0.15);
-              if (combo >= 2) fx.showToast(`COMBO x${combo} +${pts}`, "#38bdf8");
+              fx.burst(ecx, ecy, 0, e.mat.color.getHex(), 10, 7.5, 0.14);
               break;
             }
           }
@@ -395,12 +394,23 @@ export class EnemyManager {
 
       if (!e.alive || e.slipping) continue;
 
-      // プレイヤーとの直接接触（ダッシュ無敵中または上から踏みつけ）
+      // プレイヤーとの直接接触：ダッシュ体当たり／高速スイング体当たり／上から踏みつけで撃破可能（詰み防止）
       if (aabb(player, e)) {
         const prevBottom = player.y - player.vy * dt;
-        if (player.vy < 0 && prevBottom >= e.y + e.h * 0.45 && !e.shielded) {
+        const isDashAttack = player.dashTimer > 0;
+        const isSwingRam = player.swinging && player.getSpeed() >= 7.5;
+        const isStomp = player.vy < 0 && prevBottom >= e.y + e.h * 0.45;
+
+        if (isDashAttack || isSwingRam) {
+          if (e.shielded) {
+            e.shielded = false;
+            callbacks.onScore(CONFIG.SCORE.SHIELD_BREAK);
+          }
+          this.triggerSlip(e, player.facing, fx, callbacks, false);
+        } else if (isStomp) {
           player.vy = CONFIG.PLAYER.JUMP_SPEED * 0.78;
           player.jumpsLeft = CONFIG.PLAYER.MAX_JUMPS;
+          if (e.shielded) e.shielded = false;
           this.triggerSlip(e, player.facing, fx, callbacks, false);
         } else if (!player.isInvulnerable()) {
           const hurtP = { x: player.x + 0.1, y: player.y + 0.08, w: player.w - 0.2, h: player.h - 0.16 };
