@@ -49,14 +49,17 @@ export const LEVELS = [
       blockEdge: 0x22d3ee,
       lightColor: 0xbae6fd
     },
-    start: { x: 2.5, y: 4.0 },
+    start: { x: 2.5, y: 3.0 },
     map: buildGrid(116, 14, ({ fillRect, setTile }) => {
-      // 起：短いスタート足場 (0..11) → ダッシュ必須ギャップ (12..24, 幅13u) → 着地島 (25..31)
-      fillRect(0, 0, 12, 4, "#");
+      // 1. 基本移動・ジャンプ確認の短い助走足場 (0..7: y=3 → 8..11: y=4)
+      fillRect(0, 0, 8, 3, "#");
+      fillRect(8, 0, 4, 4, "#");
+
+      // 2. ダッシュ必須ギャップ (12..24, 幅13u, ジョイントなし・逃げ道ゼロ) → 着地島 (25..31, y=4)
       fillRect(25, 0, 7, 4, "#");
 
-      // 承：必須1ジョイント渓谷 (32..49, 幅18u) → 中盤島 (50..56)
-      fillRect(50, 0, 7, 4, "#");
+      // 3. ダッシュ → ロープ支点接続 → 振り子解放コンボ渓谷 (32..50, 幅19u) → 中盤島 (51..56, y=4)
+      fillRect(51, 0, 6, 4, "#");
 
       // 転：必須1ジョイント＋ダッシュ大渓谷 (57..75, 幅19u) → 高め小島 (76..81, y=5)
       fillRect(76, 0, 6, 5, "#");
@@ -72,13 +75,12 @@ export const LEVELS = [
       setTile(112, 5, "G");
     }),
     tutorials: [
-      { id: "dash", x: 14.5, y: 8.2, title: "AIR DASH", sub: "2段ジャンプ + Shift/E で飛び越えろ", trigger: "dash" },
-      { id: "swing", x: 36.0, y: 8.4, title: "WIRE SWING", sub: "左クリック長押しで振り子スイング", trigger: "swing" },
-      { id: "shoot", x: 53.0, y: 8.0, title: "SHOT", sub: "右クリック / F で向き方向へ射撃", trigger: "shoot" }
+      { id: "dash", x: 11.5, y: 7.4, title: "DASH", sub: "2段ジャンプ + Shift / E", trigger: "dash", clearX: 25.0 },
+      { id: "swing", x: 34.5, y: 8.2, title: "DASH → ROPE", sub: "左クリック長押しでスイング", trigger: "swing", clearX: 51.0 }
     ],
     gimmicks: [
       { type: "hazard", x: 12, y: 0.2, w: 13 },
-      { type: "hazard", x: 32, y: 0.2, w: 18 },
+      { type: "hazard", x: 32, y: 0.2, w: 19 },
       { type: "hazard", x: 57, y: 0.2, w: 19 },
       { type: "hazard", x: 82, y: 0.2, w: 19 }
     ],

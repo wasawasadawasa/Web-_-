@@ -567,6 +567,7 @@ function update(realDt) {
 
   gimmicks.update(dt, globalTime, beatState, player, fx, callbacks);
   player.update(dt, input, stage, gimmicks, cursorWorld, fx, callbacks);
+  stage.checkTutorialClearX(player.x, fx, callbacks.onScore, audio);
   bullets.update(dt, stage, player, fx, callbacks);
   enemies.update(dt, player, stage, bullets, fx, callbacks);
   if (boss.active) {

@@ -259,9 +259,17 @@ export class Stage {
         t.mat.map = newTex;
         t.mat.needsUpdate = true;
         audio.tutorialDone();
-        fx.spawnWaveRing(t.x, t.y, 0x4ade80, 0.8, 3.2, 0.4);
-        fx.showToast(`✓ ${t.title} CLEAR! +100`, "#4ade80");
+        fx.spawnWaveRing(t.x, t.y, 0x4ade80, 0.7, 2.8, 0.36);
+        fx.showToast(`✓ ${t.title} CLEAR!`, "#4ade80");
         onScore(CONFIG.SCORE.TUTORIAL_STEP);
+      }
+    }
+  }
+
+  checkTutorialClearX(playerX, fx, onScore, audio) {
+    for (const t of this.tutorials) {
+      if (!t.done && t.clearX !== undefined && playerX >= t.clearX) {
+        this.completeTutorial(t.trigger, fx, onScore, audio);
       }
     }
   }
